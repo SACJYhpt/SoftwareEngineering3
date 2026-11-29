@@ -1,7 +1,7 @@
 <template>
     <!-- 系統管理員更正使用者身分別對話框 (ER-US-I07) -->
     <div v-if="open && user" class="dialog-backdrop" role="presentation">
-        <div ref="dialogEl" class="dialog panel" role="dialog" aria-modal="true" aria-labelledby="identity-dialog-title">
+        <div ref="dialogEl" class="dialog panel" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="identity-dialog-title">
             <h2 id="identity-dialog-title">更正使用者身分別</h2>
             <p class="dialog-user muted">
                 對象：<strong>{{ user.name }}</strong>（{{ user.email }}）
@@ -184,7 +184,11 @@
         }
         if (event.key === 'Tab' && dialogEl.value) {
             const focusables = Array.from(dialogEl.value.querySelectorAll(FOCUSABLE_SELECTOR))
-            if (focusables.length === 0) return
+            if (focusables.length === 0) {
+                event.preventDefault()
+                dialogEl.value.focus()
+                return
+            }
             const first = focusables[0]
             const last = focusables[focusables.length - 1]
             if (event.shiftKey) {
@@ -231,6 +235,20 @@
             identitySelect.value?.focus()
         }
     })
+
+    watch(
+        () => props.submitting,
+        async (isSubmitting, wasSubmitting) => {
+            if (wasSubmitting && !isSubmitting && props.open) {
+                await nextTick()
+                if (step.value === 'confirm') {
+                    confirmButton.value?.focus()
+                } else {
+                    identitySelect.value?.focus()
+                }
+            }
+        },
+    )
 
     // Keep department_id and grade consistent whenever identity changes.
     watch(

@@ -268,13 +268,17 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
     await flushPromises()
     expect(document.activeElement).toBe(wrapper.get('[data-testid="identity-confirm-submit"]').element)
 
-    // Start submitting -> pressing Escape while submitting must NOT close the dialog.
+    // Start submitting -> pressing Escape or Tab while all buttons are disabled must stay trapped in dialog.
     await wrapper.get('[data-testid="identity-confirm-submit"]').trigger('click')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })
+    window.dispatchEvent(tabEvent)
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(tabEvent.defaultPrevented).toBe(true)
+    expect(wrapper.get('[role="dialog"]').element.contains(document.activeElement)).toBe(true)
 
-    // Backend rejects with 422 DEPARTMENT_INVALID -> error displayed inside dialog.
+    // Backend rejects with 422 DEPARTMENT_INVALID -> error displayed and focus returns to confirm button.
     const deptInvalidError = Object.assign(new Error('所屬單位已停用或類型與身分別不符'), {
       status: 422,
       code: 'DEPARTMENT_INVALID',
@@ -282,6 +286,7 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
     rejectPendingPatch(deptInvalidError)
     await flushPromises()
     expect(wrapper.get('[role="dialog"]').text()).toContain('所屬單位已停用或類型與身分別不符')
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="identity-confirm-submit"]').element)
 
     // Now that submitting finished, pressing Escape closes dialog and restores focus to trigger button.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
