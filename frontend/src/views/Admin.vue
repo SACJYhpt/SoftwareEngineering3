@@ -7,12 +7,15 @@
                 {{ item.label }}
             </button>
         </div>
-        <component :is="current" />
+        <KeepAlive>
+            <component :is="current" />
+        </KeepAlive>
     </main>
 </template>
 
 <script setup>
-    import { computed, ref } from 'vue'
+    import { computed, ref, watch } from 'vue'
+    import { useRoute } from 'vue-router'
     import AdminUsers from '../components/admin/AdminUsers.vue'
     import AdminUnits from '../components/admin/AdminUnits.vue'
     import AdminEventTypes from '../components/admin/AdminEventTypes.vue'
@@ -30,8 +33,27 @@
         { key: 'emails', label: '寄信紀錄', component: AdminEmails }, // ER-US-J02
         { key: 'backups', label: '備份', component: AdminBackups }, // ER-US-J03
     ]
-    const tab = ref('users')
+
+    const route = useRoute()
+    const validTabKeys = new Set(TABS.map((item) => item.key))
+
+    function resolveTab(raw) {
+        return typeof raw === 'string' && validTabKeys.has(raw) ? raw : 'users'
+    }
+
+    const initialTabParam =
+        route?.query?.tab ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null)
+    const tab = ref(resolveTab(initialTabParam))
     const current = computed(() => TABS.find((item) => item.key === tab.value).component)
+
+    watch(
+        () => route?.query?.tab,
+        (next) => {
+            if (typeof next === 'string' && validTabKeys.has(next)) {
+                tab.value = next
+            }
+        },
+    )
 </script>
 
 <style scoped>

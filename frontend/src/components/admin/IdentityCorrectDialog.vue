@@ -1,7 +1,7 @@
 <template>
     <!-- 系統管理員更正使用者身分別對話框 (ER-US-I07) -->
     <div v-if="open && user" class="dialog-backdrop" role="presentation">
-        <div class="dialog panel" role="dialog" aria-modal="true" aria-labelledby="identity-dialog-title">
+        <div ref="dialogEl" class="dialog panel" role="dialog" aria-modal="true" aria-labelledby="identity-dialog-title">
             <h2 id="identity-dialog-title">更正使用者身分別</h2>
             <p class="dialog-user muted">
                 對象：<strong>{{ user.name }}</strong>（{{ user.email }}）
@@ -78,6 +78,7 @@
                         返回修改
                     </button>
                     <button
+                        ref="confirmButton"
                         class="btn"
                         type="button"
                         data-testid="identity-confirm-submit"
@@ -106,7 +107,9 @@
 
     const emit = defineEmits(['cancel', 'confirm'])
 
+    const dialogEl = ref(null)
     const identitySelect = ref(null)
+    const confirmButton = ref(null)
     const step = ref('edit')
     const validationError = ref('')
     const form = reactive({
@@ -114,6 +117,10 @@
         department_id: '',
         grade: '',
     })
+    let previouslyFocused = null
+
+    const FOCUSABLE_SELECTOR =
+        'button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
 
     const requiredKind = computed(() => (form.identity === 'staff' ? 'office' : 'department'))
 
@@ -130,6 +137,10 @@
         if (!props.user) return '—'
         const idLabel = IDENTITY_LABELS[props.user.identity] || props.user.identity || '—'
         const deptName = props.user.department ? props.user.department.name : '未設定單位'
+        if (props.user.identity === 'student') {
+            const gradeNote = props.user.grade != null ? gradeLabel(props.user.grade) : '原年級未知（後端列表未提供）'
+            return `${idLabel}（${deptName}，${gradeNote}）`
+        }
         return `${idLabel}（${deptName}）`
     })
 
@@ -156,26 +167,70 @@
         form.grade = currentIdentity === 'student' && props.user?.grade != null ? String(props.user.grade) : ''
     }
 
+    function restoreFocus() {
+        if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+            previouslyFocused.focus()
+        }
+        previouslyFocused = null
+    }
+
     function onKeydown(event) {
-        if (event.key === 'Escape' && props.open && !props.submitting) {
-            emit('cancel')
+        if (!props.open) return
+        if (event.key === 'Escape') {
+            if (!props.submitting) {
+                emit('cancel')
+            }
+            return
+        }
+        if (event.key === 'Tab' && dialogEl.value) {
+            const focusables = Array.from(dialogEl.value.querySelectorAll(FOCUSABLE_SELECTOR))
+            if (focusables.length === 0) return
+            const first = focusables[0]
+            const last = focusables[focusables.length - 1]
+            if (event.shiftKey) {
+                if (document.activeElement === first || !dialogEl.value.contains(document.activeElement)) {
+                    event.preventDefault()
+                    last.focus()
+                }
+            } else if (document.activeElement === last || !dialogEl.value.contains(document.activeElement)) {
+                event.preventDefault()
+                first.focus()
+            }
         }
     }
 
     watch(
         () => [props.open, props.user],
-        async ([isOpen]) => {
+        async ([isOpen], oldVal) => {
+            const wasOpen = Boolean(oldVal?.[0])
             if (isOpen && props.user) {
+                if (!wasOpen) {
+                    previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                }
                 initializeForm()
                 window.addEventListener('keydown', onKeydown)
                 await nextTick()
                 identitySelect.value?.focus()
             } else {
                 window.removeEventListener('keydown', onKeydown)
+                if (wasOpen) {
+                    await nextTick()
+                    restoreFocus()
+                }
             }
         },
         { immediate: true },
     )
+
+    watch(step, async (nextStep) => {
+        if (!props.open) return
+        await nextTick()
+        if (nextStep === 'confirm') {
+            confirmButton.value?.focus()
+        } else {
+            identitySelect.value?.focus()
+        }
+    })
 
     // Keep department_id and grade consistent whenever identity changes.
     watch(
@@ -212,6 +267,15 @@
         }
         if (form.identity === 'student' && !form.grade) {
             validationError.value = '身分別為學生時，必須選擇年級。'
+            return
+        }
+        const sameIdentity = form.identity === props.user?.identity
+        const sameDept = Number(form.department_id) === Number(props.user?.department?.id)
+        const sameGrade =
+            form.identity !== 'student' ||
+            (props.user?.grade != null && Number(form.grade) === Number(props.user.grade))
+        if (sameIdentity && sameDept && sameGrade) {
+            validationError.value = '身分別與所屬單位未變更，無需送出更正。'
             return
         }
         step.value = 'confirm'

@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminAuditLogs from '../components/admin/AdminAuditLogs.vue'
 import Admin from '../views/Admin.vue'
 
-const { mockRequest } = vi.hoisted(() => ({
+const { mockRequest, mockRoute } = vi.hoisted(() => ({
   mockRequest: vi.fn(),
+  mockRoute: { query: {} },
 }))
 
 vi.mock('../api', async (importOriginal) => {
@@ -14,6 +15,10 @@ vi.mock('../api', async (importOriginal) => {
     request: (...args) => mockRequest(...args),
   }
 })
+
+vi.mock('vue-router', () => ({
+  useRoute: () => mockRoute,
+}))
 
 const UNITS = [
   { id: 10, name: '資訊工程學系', kind: 'department', is_active: true },
@@ -70,7 +75,7 @@ const SAMPLE_LOGS = [
     action: 'user.search',
     target: 'users',
     recorded_at: '2026-06-11T04:00:00Z',
-    details: { q: '王小明', unit_id: 10, role: 'student', page: 1, page_size: 20 },
+    details: { q: '王小明', unit_id: 10, role: 'member', page: 1, page_size: 20 },
   },
   {
     id: 1,
@@ -85,6 +90,7 @@ const SAMPLE_LOGS = [
 describe('AdminAuditLogs.vue (ER-US-J01)', () => {
   beforeEach(() => {
     mockRequest.mockReset()
+    mockRoute.query = {}
   })
 
   it('renders all released audit actions with formatted details, is strictly read-only, and never calls /admin/users', async () => {
@@ -184,11 +190,62 @@ describe('AdminAuditLogs.vue (ER-US-J01)', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(5)
   })
 
-  it('registers 稽核紀錄 tab inside Admin.vue', async () => {
-    // Initial Admin.vue mount loads AdminUsers (/admin/units + /admin/users).
+  it('shows filter scope notice when hasMoreFromServer is true, deduplicates loadMore, and keeps existing rows on loadMoreError', async () => {
+    const firstBatch = Array.from({ length: 100 }, (_, i) => ({
+      id: 200 - i,
+      actor_id: 1,
+      action: 'roster.export',
+      target: String(i + 1),
+      recorded_at: '2026-06-15T02:00:00Z',
+      details: { registration_count: i + 1 },
+    }))
+    // Second batch contains 1 overlapping id (101) and 1 older id (100), total < 100 so hasMoreFromServer becomes false.
+    const secondBatch = [
+      firstBatch[99],
+      {
+        id: 100,
+        actor_id: 2,
+        action: 'event.cancel',
+        target: '88',
+        recorded_at: '2026-06-10T02:00:00Z',
+        details: { reason: '場地維修' },
+      },
+    ]
+
     mockRequest
       .mockResolvedValueOnce(UNITS)
-      .mockResolvedValueOnce({ items: [], total: 0 })
+      .mockResolvedValueOnce(firstBatch)
+      .mockRejectedValueOnce(new Error('暫時無法載入更早紀錄'))
+      .mockResolvedValueOnce(secondBatch)
+
+    const wrapper = mount(AdminAuditLogs)
+    await flushPromises()
+
+    // Filter active while hasMoreFromServer is true -> scope notice is displayed.
+    await wrapper.get('#audit-action').setValue('roster.export')
+    expect(wrapper.get('[data-testid="filter-scope-notice"]').text()).toContain(
+      '目前僅在已載入的 100 筆紀錄中篩選，若需查詢更早紀錄請點擊「載入更早紀錄」。',
+    )
+
+    // First loadMore fails -> shows loadMoreError while keeping the 20 rendered rows intact.
+    await wrapper.get('[data-testid="load-more-audit"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="load-more-error"]').text()).toContain('暫時無法載入更早紀錄')
+    expect(wrapper.findAll('tbody tr')).toHaveLength(20)
+
+    // Retry loadMore succeeds -> deduplicates id 101, total loaded becomes 101, hasMoreFromServer becomes false.
+    await wrapper.get('[data-testid="load-more-audit"]').trigger('click')
+    await flushPromises()
+    expect(mockRequest).toHaveBeenLastCalledWith('/admin/audit-logs?page=2&page_size=100')
+    expect(wrapper.find('[data-testid="load-more-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="filter-scope-notice"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('已載入 101 筆')
+  })
+
+  it('registers 稽核紀錄 tab inside Admin.vue without calling /admin/users and supports ?tab=audit with KeepAlive', async () => {
+    // Initial Admin.vue mount on default users tab only loads /admin/units (no auto /admin/users).
+    mockRequest
+      .mockResolvedValueOnce(UNITS)
       .mockResolvedValueOnce(UNITS)
       .mockResolvedValueOnce(SAMPLE_LOGS)
 
@@ -196,11 +253,33 @@ describe('AdminAuditLogs.vue (ER-US-J01)', () => {
     await flushPromises()
 
     const auditTab = wrapper.findAll('[role="tab"]').find((tab) => tab.text() === '稽核紀錄')
+    const usersTab = wrapper.findAll('[role="tab"]').find((tab) => tab.text() === '使用者與權限')
     expect(auditTab).toBeDefined()
     await auditTab.trigger('click')
     await flushPromises()
 
+    // No /admin/users call was triggered at all.
+    const paths = mockRequest.mock.calls.map(([p]) => p)
+    expect(paths.some((p) => p.includes('/admin/users'))).toBe(false)
     expect(wrapper.text()).toContain('稽核紀錄為唯讀保存（至少保存 1 年），不可修改或刪除。')
-    expect(wrapper.text()).toContain('身分別更正')
+
+    // Switching back and forth uses KeepAlive and does not re-fetch audit logs.
+    const countBeforeSwitch = mockRequest.mock.calls.length
+    await usersTab.trigger('click')
+    await auditTab.trigger('click')
+    await flushPromises()
+    expect(mockRequest).toHaveBeenCalledTimes(countBeforeSwitch)
+
+    // Direct ?tab=audit opens audit tab immediately.
+    mockRequest.mockReset()
+    mockRoute.query = { tab: 'audit' }
+    mockRequest
+      .mockResolvedValueOnce(UNITS)
+      .mockResolvedValueOnce(SAMPLE_LOGS)
+
+    const directWrapper = mount(Admin)
+    await flushPromises()
+    expect(directWrapper.text()).toContain('稽核紀錄為唯讀保存（至少保存 1 年），不可修改或刪除。')
+    expect(mockRequest.mock.calls.map(([p]) => p).some((p) => p.includes('/admin/users'))).toBe(false)
   })
 })

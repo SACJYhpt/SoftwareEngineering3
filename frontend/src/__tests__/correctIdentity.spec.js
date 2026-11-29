@@ -55,6 +55,14 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
     const wrapper = mount(AdminUsers)
     await flushPromises()
 
+    // Mounting AdminUsers alone must NOT auto-call /admin/users.
+    expect(mockRequest).toHaveBeenCalledTimes(1)
+    expect(mockRequest).toHaveBeenNthCalledWith(1, '/admin/units')
+
+    // Manually trigger search to load users.
+    await wrapper.get('form.search').trigger('submit')
+    await flushPromises()
+
     await wrapper.get('[data-testid="correct-identity-15"]').trigger('click')
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.attributes('aria-modal')).toBe('true')
@@ -67,9 +75,9 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
     expect(wrapper.find('#correct-grade').exists()).toBe(false)
     expect(wrapper.get('#correct-department').element.value).toBe('10')
 
-    // Proceed to step 2 confirmation summary.
+    // Proceed to step 2 confirmation summary (notes unknown original student grade).
     await wrapper.get('[role="dialog"] form').trigger('submit')
-    expect(dialog.text()).toContain('學生（資訊工程學系）')
+    expect(dialog.text()).toContain('學生（資訊工程學系，原年級未知（後端列表未提供））')
     expect(dialog.text()).toContain('教師（資訊工程學系）')
     expect(dialog.text()).toContain('稽核紀錄')
 
@@ -104,6 +112,8 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
       })
 
     const wrapper = mount(AdminUsers)
+    await flushPromises()
+    await wrapper.get('form.search').trigger('submit')
     await flushPromises()
 
     await wrapper.get('[data-testid="correct-identity-15"]').trigger('click')
@@ -150,6 +160,8 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
 
     const wrapper = mount(AdminUsers)
     await flushPromises()
+    await wrapper.get('form.search').trigger('submit')
+    await flushPromises()
 
     await wrapper.get('[data-testid="correct-identity-15"]').trigger('click')
     expect(wrapper.get('#correct-grade').element.value).toBe('')
@@ -183,6 +195,8 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
 
     const wrapper = mount(AdminUsers)
     await flushPromises()
+    await wrapper.get('form.search').trigger('submit')
+    await flushPromises()
 
     await wrapper.get('[data-testid="correct-identity-1"]').trigger('click')
     await wrapper.get('#correct-identity').setValue('staff')
@@ -207,5 +221,74 @@ describe('AdminUsers.vue + IdentityCorrectDialog.vue (ER-US-I07)', () => {
     await router.isReady()
 
     expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('blocks no-op submission, surfaces 422 DEPARTMENT_INVALID, ignores Escape while submitting, and manages focus across steps and close', async () => {
+    const teacherUser = {
+      id: 22,
+      name: '李教授',
+      email: 'prof@ntou.edu.tw',
+      identity: 'teacher',
+      role: 'member',
+      department: { id: 10, name: '資訊工程學系' },
+      managed_units: [],
+    }
+    let rejectPendingPatch
+    const pendingPatch = new Promise((_, reject) => {
+      rejectPendingPatch = reject
+    })
+
+    mockRequest
+      .mockResolvedValueOnce(UNITS)
+      .mockResolvedValueOnce(makeUsersResponse([teacherUser]))
+      .mockReturnValueOnce(pendingPatch)
+
+    const wrapper = mount(AdminUsers, { attachTo: document.body })
+    await flushPromises()
+    await wrapper.get('form.search').trigger('submit')
+    await flushPromises()
+
+    const triggerBtn = wrapper.get('[data-testid="correct-identity-22"]')
+    triggerBtn.element.focus()
+    await triggerBtn.trigger('click')
+    await flushPromises()
+
+    // Focus moves into the dialog's identity select.
+    expect(document.activeElement).toBe(wrapper.get('#correct-identity').element)
+
+    // Submitting without any change is blocked.
+    await wrapper.get('[role="dialog"] form').trigger('submit')
+    expect(wrapper.get('[role="dialog"]').text()).toContain('身分別與所屬單位未變更，無需送出更正。')
+    expect(wrapper.find('[data-testid="identity-confirm-submit"]').exists()).toBe(false)
+
+    // Change to staff + office 20 -> step 2 focuses confirm button.
+    await wrapper.get('#correct-identity').setValue('staff')
+    await wrapper.get('#correct-department').setValue('20')
+    await wrapper.get('[role="dialog"] form').trigger('submit')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="identity-confirm-submit"]').element)
+
+    // Start submitting -> pressing Escape while submitting must NOT close the dialog.
+    await wrapper.get('[data-testid="identity-confirm-submit"]').trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+
+    // Backend rejects with 422 DEPARTMENT_INVALID -> error displayed inside dialog.
+    const deptInvalidError = Object.assign(new Error('所屬單位已停用或類型與身分別不符'), {
+      status: 422,
+      code: 'DEPARTMENT_INVALID',
+    })
+    rejectPendingPatch(deptInvalidError)
+    await flushPromises()
+    expect(wrapper.get('[role="dialog"]').text()).toContain('所屬單位已停用或類型與身分別不符')
+
+    // Now that submitting finished, pressing Escape closes dialog and restores focus to trigger button.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(triggerBtn.element)
+
+    wrapper.unmount()
   })
 })

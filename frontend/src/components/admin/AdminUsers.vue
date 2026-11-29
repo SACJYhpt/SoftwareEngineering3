@@ -27,6 +27,9 @@
         <!-- The table stays on screen while it refreshes after a change, so the page does not jump. -->
         <p v-if="loading && !loaded" class="muted">載入中…</p>
         <p v-else-if="error" class="alert alert-error">{{ error }}</p>
+        <p v-else-if="!loaded" class="muted empty">
+            請輸入條件或直接點擊「搜尋」查詢使用者（每次查詢皆會寫入系統稽核紀錄）。
+        </p>
         <template v-else>
             <p class="muted">共 {{ result.total }} 位使用者</p>
             <div :class="['table-wrap', { refreshing: loading }]">
@@ -107,7 +110,7 @@
     const units = ref([])
     const result = ref({ items: [], total: 0 })
     const page = ref(1)
-    const loading = ref(true)
+    const loading = ref(false)
     const loaded = ref(false)
     const error = ref('')
     const message = ref(null)
@@ -225,13 +228,14 @@
         }
     }
 
+    // Do not auto-search on mount so opening /admin or switching to Audit Logs
+    // does not write an unintended user.search audit log.
     onMounted(async () => {
         try {
             units.value = await request('/admin/units')
         } catch (e) {
             error.value = e.message
         }
-        await search(1)
     })
 </script>
 
@@ -316,5 +320,9 @@
         justify-content: center;
         gap: 12px;
         margin-top: 12px;
+    }
+    .empty {
+        padding: 32px 0;
+        text-align: center;
     }
 </style>

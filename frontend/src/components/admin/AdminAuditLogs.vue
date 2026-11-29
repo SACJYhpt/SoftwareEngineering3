@@ -50,6 +50,17 @@
         <p v-if="loading && !loaded" class="muted">載入中…</p>
         <p v-else-if="error" class="alert alert-error" role="alert">{{ error }}</p>
         <template v-else>
+            <p
+                v-if="hasActiveFilters && hasMoreFromServer"
+                class="alert alert-warn"
+                role="status"
+                data-testid="filter-scope-notice"
+            >
+                目前僅在已載入的 {{ logs.length }} 筆紀錄中篩選，若需查詢更早紀錄請點擊「載入更早紀錄」。
+            </p>
+            <p v-if="loadMoreError" class="alert alert-error" role="alert" data-testid="load-more-error">
+                {{ loadMoreError }}
+            </p>
             <div class="summary-bar">
                 <p class="muted">
                     共 {{ filteredLogs.length }} 筆符合紀錄（已載入 {{ logs.length }} 筆）
@@ -58,6 +69,7 @@
                     v-if="hasMoreFromServer"
                     class="btn btn-outline btn-small"
                     type="button"
+                    data-testid="load-more-audit"
                     :disabled="loadingMore"
                     @click="loadMore"
                 >
@@ -156,6 +168,7 @@
     const loadingMore = ref(false)
     const loaded = ref(false)
     const error = ref('')
+    const loadMoreError = ref('')
 
     const unitNameMap = computed(() =>
         Object.fromEntries(units.value.map((unit) => [unit.id, unit.name])),
@@ -284,6 +297,7 @@
     async function loadInitial() {
         loading.value = true
         error.value = ''
+        loadMoreError.value = ''
         try {
             const [unitList, batch] = await Promise.all([
                 request('/admin/units'),
@@ -305,7 +319,7 @@
     async function loadMore() {
         if (loadingMore.value || !hasMoreFromServer.value) return
         loadingMore.value = true
-        error.value = ''
+        loadMoreError.value = ''
         const nextPage = backendPage.value + 1
         try {
             const batch = await request(`/admin/audit-logs?page=${nextPage}&page_size=${FETCH_PAGE_SIZE}`)
@@ -315,7 +329,7 @@
             backendPage.value = nextPage
             hasMoreFromServer.value = incoming.length >= FETCH_PAGE_SIZE
         } catch (e) {
-            error.value = e.message
+            loadMoreError.value = e.message || '載入更早紀錄失敗，請稍後再試。'
         } finally {
             loadingMore.value = false
         }
@@ -363,6 +377,10 @@
     }
     .summary-bar p {
         margin: 0;
+    }
+    .alert-warn {
+        color: var(--warn);
+        background: var(--warn-bg);
     }
     .nowrap {
         white-space: nowrap;
