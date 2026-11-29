@@ -96,6 +96,7 @@ describe('ManageAttendance.vue (ER-US-H01)', () => {
   })
 
   afterEach(() => {
+    vi.clearAllTimers()
     vi.useRealTimers()
   })
 
@@ -191,11 +192,40 @@ describe('ManageAttendance.vue (ER-US-H01)', () => {
     await flushPromises()
 
     expect(wrapper.find('.alert-error').text()).toContain('僅可於活動結束後 7 天內修正')
-    expect(wrapper.text()).toContain('已超過活動結束後 7 天修正期限，目前為唯讀狀態，無法修改。')
+    expect(wrapper.text()).toContain('目前不在可修正出席的時間範圍內（僅限活動結束後 7 天內），已切換為唯讀狀態。')
     expect(wrapper.findAll('tbody button')).toHaveLength(0)
   })
 
-  it('shows clear permission error on 403 UNIT_FORBIDDEN for cross-unit manager', async () => {
+  it('keeps page read-only before event ends and enables editing at exact ends_at start boundary', async () => {
+    // 1. Before ends_at: 2026-06-10T08:59:59Z
+    vi.setSystemTime(new Date('2026-06-10T08:59:59Z'))
+    mockRequest
+      .mockResolvedValueOnce(makeEndedEvent({ status: '進行中' }))
+      .mockResolvedValueOnce(makeRoster())
+
+    const beforeWrapper = mount(ManageAttendance, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    expect(beforeWrapper.text()).toContain('活動尚未結束，請於活動結束後 7 天內再進行出席狀態修正。')
+    expect(beforeWrapper.findAll('tbody button')).toHaveLength(0)
+    beforeWrapper.unmount()
+
+    // 2. Exact ends_at boundary: 2026-06-10T09:00:00Z (backend rule: ends_at <= now < ends_at + 7d)
+    mockRequest.mockReset()
+    vi.setSystemTime(new Date(EVENT_END_ISO))
+    mockRequest
+      .mockResolvedValueOnce(makeEndedEvent())
+      .mockResolvedValueOnce(makeRoster())
+
+    const atStartWrapper = mount(ManageAttendance, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    expect(atStartWrapper.find('[data-testid="mark-present-102"]').exists()).toBe(true)
+    expect(atStartWrapper.get('[data-testid="mark-present-102"]').attributes('disabled')).toBeUndefined()
+    atStartWrapper.unmount()
+  })
+
+  it('shows clear permission error on 403 UNIT_FORBIDDEN for initial load and locks read-only on PATCH 403', async () => {
     vi.setSystemTime(new Date('2026-06-13T09:00:00Z'))
     const forbiddenError = new ApiError(
       403,
@@ -209,9 +239,27 @@ describe('ManageAttendance.vue (ER-US-H01)', () => {
       .mockResolvedValueOnce(makeEndedEvent())
       .mockRejectedValueOnce(forbiddenError)
 
-    const wrapper = mount(ManageAttendance, { global: { stubs: STUBS } })
+    const loadBlocked = mount(ManageAttendance, { global: { stubs: STUBS } })
     await flushPromises()
 
-    expect(wrapper.find('.alert-error').text()).toContain('你不是這個活動所屬單位的管理者，無法查看或修正出席名單。')
+    expect(loadBlocked.find('.alert-error').text()).toContain('你不是這個活動所屬單位的管理者，無法查看或修正出席名單。')
+    loadBlocked.unmount()
+
+    // Also verify 403 during PATCH locks page to read-only.
+    mockRequest.mockReset()
+    mockRequest
+      .mockResolvedValueOnce(makeEndedEvent())
+      .mockResolvedValueOnce(makeRoster())
+      .mockRejectedValueOnce(forbiddenError)
+
+    const patchBlocked = mount(ManageAttendance, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    await patchBlocked.get('[data-testid="mark-present-102"]').trigger('click')
+    await flushPromises()
+
+    expect(patchBlocked.text()).toContain('你不是這個活動所屬單位的管理者，已切換為唯讀狀態，無法修改。')
+    expect(patchBlocked.findAll('tbody button')).toHaveLength(0)
+    patchBlocked.unmount()
   })
 })

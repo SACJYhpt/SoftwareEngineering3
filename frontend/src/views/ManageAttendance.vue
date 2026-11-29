@@ -23,6 +23,12 @@
             </div>
 
             <p v-if="isCancelled" class="alert alert-error" role="status">活動已取消，無法修正出席狀態。</p>
+            <p v-else-if="lockReason === 'forbidden'" class="alert alert-error" role="status">
+                你不是這個活動所屬單位的管理者，已切換為唯讀狀態，無法修改。
+            </p>
+            <p v-else-if="lockReason === 'closed'" class="alert alert-warn" role="status">
+                目前不在可修正出席的時間範圍內（僅限活動結束後 7 天內），已切換為唯讀狀態。
+            </p>
             <p v-else-if="isNotEnded" class="alert alert-info" role="status">
                 活動尚未結束，請於活動結束後 7 天內再進行出席狀態修正。
             </p>
@@ -94,12 +100,13 @@
 </template>
 
 <script setup>
-    import { computed, onMounted, ref } from 'vue'
+    import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
     import { useRoute } from 'vue-router'
     import { request } from '../api'
     import { attendanceLabel, attendanceTone, formatDateTime, formatRange } from '../format'
 
     const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
+    const CLOCK_INTERVAL_MS = 30000
 
     const route = useRoute()
     const event = ref(null)
@@ -110,19 +117,21 @@
     const loadError = ref('')
     const feedback = ref(null)
     const busyId = ref(null)
-    const lockedReadOnly = ref(false)
+    const lockReason = ref('')
+    const nowMs = ref(Date.now())
+    let clockTimer = null
 
     const endsAtMs = computed(() => (event.value ? new Date(event.value.end_time).getTime() : Number.NaN))
     const deadlineMs = computed(() => (Number.isNaN(endsAtMs.value) ? Number.NaN : endsAtMs.value + SEVEN_DAYS_MS))
     const deadlineIso = computed(() => (Number.isNaN(deadlineMs.value) ? '' : new Date(deadlineMs.value).toISOString()))
 
     const isCancelled = computed(() => Boolean(event.value?.is_cancelled || event.value?.status === '已取消'))
-    const isNotEnded = computed(() => !Number.isNaN(endsAtMs.value) && Date.now() < endsAtMs.value)
+    const isNotEnded = computed(() => !Number.isNaN(endsAtMs.value) && nowMs.value < endsAtMs.value)
     const isExpired = computed(
-        () => lockedReadOnly.value || (!Number.isNaN(deadlineMs.value) && Date.now() >= deadlineMs.value),
+        () => !Number.isNaN(deadlineMs.value) && nowMs.value >= deadlineMs.value,
     )
     const canEdit = computed(
-        () => Boolean(event.value) && !isCancelled.value && !isNotEnded.value && !isExpired.value,
+        () => Boolean(event.value) && !isCancelled.value && !lockReason.value && !isNotEnded.value && !isExpired.value,
     )
 
     const presentCount = computed(() => checkedInCount.value)
@@ -135,7 +144,7 @@
             return '你不是這個活動所屬單位的管理者，無法查看或修正出席名單。'
         }
         if (e?.code === 'ATTENDANCE_CORRECTION_CLOSED') {
-            return e.message || '已超過活動結束後 7 天修正期限，目前為唯讀狀態，無法修改。'
+            return e.message || '目前不在可修正出席的時間範圍內（僅限活動結束後 7 天內），已切換為唯讀狀態。'
         }
         return e?.message || '操作失敗，請稍後再試。'
     }
@@ -193,7 +202,9 @@
             }
         } catch (e) {
             if (e?.code === 'ATTENDANCE_CORRECTION_CLOSED') {
-                lockedReadOnly.value = true
+                lockReason.value = 'closed'
+            } else if (e?.status === 403 || e?.code === 'UNIT_FORBIDDEN') {
+                lockReason.value = 'forbidden'
             }
             feedback.value = { ok: false, text: formatError(e) }
         } finally {
@@ -201,7 +212,19 @@
         }
     }
 
-    onMounted(load)
+    onMounted(() => {
+        nowMs.value = Date.now()
+        clockTimer = setInterval(() => {
+            nowMs.value = Date.now()
+        }, CLOCK_INTERVAL_MS)
+        load()
+    })
+    onBeforeUnmount(() => {
+        if (clockTimer !== null) {
+            clearInterval(clockTimer)
+            clockTimer = null
+        }
+    })
 </script>
 
 <style scoped>

@@ -23,6 +23,7 @@
             </section>
 
             <p v-if="unavailableReason" class="alert alert-warn" role="status">{{ unavailableReason }}</p>
+            <p v-if="pollError" class="alert alert-warn" role="alert" data-testid="poll-error">{{ pollError }}</p>
 
             <form class="panel search-panel" @submit.prevent="search">
                 <label for="checkin-search" class="search-label">搜尋正式名單</label>
@@ -153,6 +154,7 @@
     import { attendanceLabel, attendanceTone, formatDateTime, formatRange, taipeiDateKey } from '../format'
 
     const POLL_INTERVAL_MS = 5000
+    const CLOCK_INTERVAL_MS = 30000
 
     const route = useRoute()
     const event = ref(null)
@@ -169,11 +171,15 @@
     const submitting = ref(false)
     const undoingId = ref(null)
     const loadError = ref('')
+    const pollError = ref('')
     const feedback = ref(null)
+    const nowMs = ref(Date.now())
 
     let pollTimer = null
+    let clockTimer = null
     let isPolling = false
     let unmounted = false
+    let rosterVersion = 0
 
     const selectedPerson = computed(() =>
         registrations.value.find((item) => item.registration_id === selectedRegistrationId.value) || null,
@@ -184,7 +190,7 @@
         if (event.value.is_cancelled || event.value.status === '已取消') {
             return '活動已取消，無法進行報到。'
         }
-        const now = new Date()
+        const now = new Date(nowMs.value)
         const end = new Date(event.value.end_time)
         if (!Number.isNaN(end.getTime()) && now.getTime() >= end.getTime()) {
             return '活動已結束，無法進行報到。'
@@ -272,7 +278,21 @@
         return request(path)
     }
 
+    function formatPollStopReason(e) {
+        if (e?.status === 401 || ['AUTH_REQUIRED', 'INVALID_TOKEN'].includes(e?.code)) {
+            return '即時人數更新已停止：登入已逾時或失效，請重新登入或重新整理頁面。'
+        }
+        if (e?.status === 403 || e?.code === 'UNIT_FORBIDDEN') {
+            return '即時人數更新已停止：無此活動所屬單位的管理權限，請重新整理頁面。'
+        }
+        if (e?.status === 404 || e?.code === 'EVENT_NOT_FOUND') {
+            return '即時人數更新已停止：找不到此活動，請重新整理頁面。'
+        }
+        return '即時人數更新已停止，請重新整理頁面。'
+    }
+
     // Silent background poll for live attendance count & roster sync (ER-US-G05).
+    // Captures rosterVersion before fetching so stale responses never overwrite newer search/check-in/undo states.
     async function pollRoster() {
         if (
             unmounted ||
@@ -285,9 +305,10 @@
             return
         }
         isPolling = true
+        const pollVersion = rosterVersion
         try {
             const roster = await fetchRoster(activeQuery.value)
-            if (!unmounted) {
+            if (!unmounted && pollVersion === rosterVersion) {
                 applyRoster(roster, { preserveSelection: true })
             }
         } catch (e) {
@@ -296,6 +317,9 @@
                 ['AUTH_REQUIRED', 'INVALID_TOKEN', 'UNIT_FORBIDDEN', 'EVENT_NOT_FOUND'].includes(e?.code)
             ) {
                 stopPolling()
+                if (!unmounted) {
+                    pollError.value = formatPollStopReason(e)
+                }
             }
         } finally {
             isPolling = false
@@ -305,7 +329,9 @@
     async function load() {
         loading.value = true
         loadError.value = ''
+        pollError.value = ''
         selectedRegistrationId.value = null
+        rosterVersion += 1
         try {
             const [detail, roster] = await Promise.all([
                 request(`/events/${route.params.id}`),
@@ -329,12 +355,17 @@
         feedback.value = null
         selectedRegistrationId.value = null
         const trimmed = query.value.trim()
+        const searchVersion = ++rosterVersion
         try {
             const roster = await fetchRoster(trimmed)
-            activeQuery.value = trimmed
-            applyRoster(roster)
+            if (!unmounted && searchVersion === rosterVersion) {
+                activeQuery.value = trimmed
+                applyRoster(roster)
+            }
         } catch (e) {
-            feedback.value = { ok: false, text: formatError(e) }
+            if (!unmounted && searchVersion === rosterVersion) {
+                feedback.value = { ok: false, text: formatError(e) }
+            }
         } finally {
             searching.value = false
         }
@@ -355,11 +386,13 @@
         if (!target || target.attendance_status === 'present' || unavailableReason.value || submitting.value) return
         submitting.value = true
         feedback.value = null
+        rosterVersion += 1
         try {
             const result = await request(
                 `/events/${route.params.id}/registrations/${target.registration_id}/check-in`,
                 { method: 'POST' },
             )
+            rosterVersion += 1
             if (typeof result?.checked_in_count === 'number') {
                 checkedInCount.value = result.checked_in_count
             }
@@ -371,7 +404,7 @@
                     ? {
                         ...item,
                         attendance_status: result?.attendance_status || 'present',
-                        checked_in_at: result?.checked_in_at || item.checked_in_at || new Date().toISOString(),
+                        checked_in_at: result?.checked_in_at || item.checked_in_at || new Date(nowMs.value).toISOString(),
                     }
                     : item,
             )
@@ -390,11 +423,13 @@
         if (!confirmed) return
         undoingId.value = person.registration_id
         feedback.value = null
+        rosterVersion += 1
         try {
             const result = await request(
                 `/events/${route.params.id}/registrations/${person.registration_id}/check-in`,
                 { method: 'DELETE' },
             )
+            rosterVersion += 1
             if (typeof result?.checked_in_count === 'number') {
                 checkedInCount.value = result.checked_in_count
             }
@@ -421,10 +456,20 @@
         }
     }
 
-    onMounted(load)
+    onMounted(() => {
+        nowMs.value = Date.now()
+        clockTimer = setInterval(() => {
+            nowMs.value = Date.now()
+        }, CLOCK_INTERVAL_MS)
+        load()
+    })
     onBeforeUnmount(() => {
         unmounted = true
         stopPolling()
+        if (clockTimer !== null) {
+            clearInterval(clockTimer)
+            clockTimer = null
+        }
     })
 </script>
 
@@ -606,7 +651,8 @@
         background: var(--danger-bg);
     }
     .undo-btn {
-        min-height: 36px;
+        min-height: 44px;
+        padding: 8px 14px;
     }
     .card-body {
         flex: 1 1 auto;

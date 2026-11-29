@@ -290,6 +290,39 @@ describe('CheckIn.vue (ER-US-G04)', () => {
     expect(wrapper.find('.alert-error').text()).toContain('僅能在活動當天且結束前報到或撤銷')
     wrapper.unmount()
   })
+
+  it('shows event-ended banner automatically when clock passes end_time and handles 404 REGISTRATION_NOT_FOUND on POST', async () => {
+    // 1. Start 10 seconds before event end_time (09:00:00Z).
+    vi.setSystemTime(new Date('2026-06-15T08:59:50Z'))
+    const notFoundError = new ApiError(
+      404,
+      'REGISTRATION_NOT_FOUND',
+      '僅限該活動的正式報名者',
+      {},
+      { code: 'REGISTRATION_NOT_FOUND', message: '僅限該活動的正式報名者' },
+    )
+    mockRequest
+      .mockResolvedValueOnce(makeEvent())
+      .mockResolvedValueOnce(makeRoster())
+      .mockRejectedValueOnce(notFoundError)
+      .mockResolvedValue(makeRoster())
+
+    const wrapper = mount(CheckIn, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    // Select person and submit -> backend rejects with 404 REGISTRATION_NOT_FOUND.
+    await wrapper.findAll('input[type="radio"]')[0].setValue(true)
+    await wrapper.get('[data-testid="confirm-check-in"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.alert-error').text()).toContain('僅限該活動的正式報名者')
+
+    // Advance 30 seconds -> reactive clock crosses end_time (09:00:00Z) and disables check-in.
+    await vi.advanceTimersByTimeAsync(30000)
+    await flushPromises()
+    expect(wrapper.text()).toContain('活動已結束，無法進行報到。')
+    expect(wrapper.get('[data-testid="confirm-check-in"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
 })
 
 describe('CheckIn.vue live polling (ER-US-G05)', () => {
@@ -374,25 +407,79 @@ describe('CheckIn.vue live polling (ER-US-G05)', () => {
     expect(mockRequest).toHaveBeenCalledTimes(callsBeforeUnmount)
   })
 
-  it('stops polling when background poll receives 403 UNIT_FORBIDDEN', async () => {
-    const forbiddenError = new ApiError(403, 'UNIT_FORBIDDEN', '無此單位管理權限')
+  it('stops polling and shows pollError when background poll receives 401, 403, or 404', async () => {
+    const cases = [
+      { error: new ApiError(401, 'INVALID_TOKEN', '登入已失效'), expected: '即時人數更新已停止：登入已逾時或失效' },
+      { error: new ApiError(403, 'UNIT_FORBIDDEN', '無此單位管理權限'), expected: '即時人數更新已停止：無此活動所屬單位的管理權限' },
+      { error: new ApiError(404, 'EVENT_NOT_FOUND', '找不到活動'), expected: '即時人數更新已停止：找不到此活動' },
+    ]
+
+    for (const { error, expected } of cases) {
+      mockRequest.mockReset()
+      mockRequest
+        .mockResolvedValueOnce(makeEvent())
+        .mockResolvedValueOnce(makeRoster())
+        .mockRejectedValueOnce(error)
+
+      const wrapper = mount(CheckIn, { global: { stubs: STUBS } })
+      await flushPromises()
+
+      // First poll hits 401/403/404 -> stops timer and renders pollError notice.
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(mockRequest).toHaveBeenCalledTimes(3)
+      expect(wrapper.get('[data-testid="poll-error"]').text()).toContain(expected)
+
+      // Subsequent ticks must not issue any more requests.
+      await vi.advanceTimersByTimeAsync(15000)
+      await flushPromises()
+      expect(mockRequest).toHaveBeenCalledTimes(3)
+      wrapper.unmount()
+    }
+  })
+
+  it('discards stale in-flight poll response that arrives after a newer manual check-in (race condition)', async () => {
+    let resolveStalePoll
+    const stalePollPromise = new Promise((resolve) => {
+      resolveStalePoll = resolve
+    })
+
     mockRequest
       .mockResolvedValueOnce(makeEvent())
-      .mockResolvedValueOnce(makeRoster())
-      .mockRejectedValueOnce(forbiddenError)
+      .mockResolvedValueOnce(makeRoster()) // initial: 0 / 2
+      .mockReturnValueOnce(stalePollPromise) // 5000ms poll starts and stays in-flight
+      .mockResolvedValueOnce({
+        event_id: 42,
+        registration_count: 2,
+        checked_in_count: 1,
+        check_in_used: true,
+        registration_id: 101,
+        attendance_status: 'present',
+      })
 
     const wrapper = mount(CheckIn, { global: { stubs: STUBS } })
     await flushPromises()
+    expect(wrapper.text()).toContain('已報到 0 ／ 正式 2')
 
-    // First poll hits 403 and must stop the timer.
+    // Trigger 5000ms poll -> request #3 is now in-flight.
     await vi.advanceTimersByTimeAsync(5000)
-    await flushPromises()
     expect(mockRequest).toHaveBeenCalledTimes(3)
 
-    // Subsequent ticks must not issue any more requests.
-    await vi.advanceTimersByTimeAsync(15000)
+    // While poll #3 is still pending, staff manually checks in registration 101.
+    await wrapper.findAll('input[type="radio"]')[0].setValue(true)
+    await wrapper.get('[data-testid="confirm-check-in"]').trigger('click')
     await flushPromises()
-    expect(mockRequest).toHaveBeenCalledTimes(3)
+
+    expect(wrapper.text()).toContain('已報到 1 ／ 正式 2')
+    expect(wrapper.findAll('.registrant-card')[0].text()).toContain('已報到')
+
+    // Now the stale poll response (still 0 / 2, 101 unrecorded) arrives late.
+    resolveStalePoll(makeRoster())
+    await flushPromises()
+
+    // Stale response must be discarded: UI stays 1 / 2 and 101 remains 已報到!
+    expect(wrapper.text()).toContain('已報到 1 ／ 正式 2')
+    expect(wrapper.findAll('.registrant-card')[0].text()).toContain('已報到')
     wrapper.unmount()
   })
 })
