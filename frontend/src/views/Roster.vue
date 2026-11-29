@@ -7,7 +7,16 @@
         <template v-else>
             <div class="page-head">
                 <h1>報名名單：{{ event.name }}</h1>
-                <span class="badge badge-info">正式報名 {{ capacityText(event) }}</span>
+                <div class="head-actions">
+                    <span class="badge badge-info">正式報名 {{ capacityText(event) }}</span>
+                    <router-link
+                        v-if="!['已結束', '已取消'].includes(event.status)"
+                        class="btn btn-small"
+                        :to="`/manage/events/${route.params.id}/check-in`"
+                    >
+                        報到
+                    </router-link>
+                </div>
             </div>
             <p class="muted">名單含個人資料，僅供辦理本活動使用。</p>
             <p v-if="roster.registrations.length === 0" class="muted empty">目前還沒有人報名。</p>
@@ -67,6 +76,12 @@
         margin-bottom: 16px;
         text-decoration: none;
         font-weight: 600;
+    }
+    .head-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
     }
     .empty {
         padding: 32px 0;

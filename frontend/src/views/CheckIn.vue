@@ -1,0 +1,509 @@
+<template>
+    <main class="page checkin-page">
+        <div class="top-nav">
+            <router-link to="/manage" class="back-link">← 返回活動管理</router-link>
+            <router-link :to="`/manage/events/${route.params.id}/registrations`" class="back-link">完整名單</router-link>
+        </div>
+
+        <p v-if="loading" class="muted">載入中…</p>
+        <p v-else-if="loadError" class="alert alert-error" role="alert">{{ loadError }}</p>
+
+        <!-- 現場搜尋正式名單並手動報到 (ER-US-G04) -->
+        <template v-else>
+            <section class="panel summary-panel">
+                <div class="summary-head">
+                    <h1>{{ event.name }}</h1>
+                    <p class="muted meta">{{ formatRange(event.start_time, event.end_time) }}</p>
+                    <p v-if="event.location" class="muted meta">📍 {{ event.location }}</p>
+                </div>
+                <div class="count-box" aria-live="polite">
+                    <span class="count-label">現場報到進度</span>
+                    <strong class="count-value">已報到 {{ checkedInCount }} ／ 正式 {{ registrationCount }}</strong>
+                </div>
+            </section>
+
+            <p v-if="unavailableReason" class="alert alert-warn" role="status">{{ unavailableReason }}</p>
+
+            <form class="panel search-panel" @submit.prevent="search">
+                <label for="checkin-search" class="search-label">搜尋正式名單</label>
+                <div class="search-row">
+                    <input
+                        id="checkin-search"
+                        v-model="query"
+                        type="search"
+                        maxlength="200"
+                        placeholder="輸入姓名或 Email（支援部分比對）"
+                        autocomplete="off"
+                    />
+                    <button class="btn" type="submit" :disabled="searching">
+                        {{ searching ? '搜尋中…' : '搜尋' }}
+                    </button>
+                    <button
+                        v-if="query || activeQuery"
+                        class="btn btn-outline"
+                        type="button"
+                        :disabled="searching"
+                        @click="clearSearch"
+                    >
+                        清除
+                    </button>
+                </div>
+                <p class="muted hint">僅搜尋本活動正式報名者（不含候補）。請點選核對後再按下「確認報到」。</p>
+            </form>
+
+            <p
+                v-if="feedback"
+                :class="['alert', feedback.ok ? 'alert-ok' : 'alert-error']"
+                :role="feedback.ok ? 'status' : 'alert'"
+            >
+                {{ feedback.text }}
+            </p>
+
+            <section class="panel action-bar" aria-live="polite">
+                <div class="selection-summary">
+                    <template v-if="selectedPerson">
+                        <span class="selection-label">已選擇對象</span>
+                        <strong class="selection-name">{{ selectedPerson.name }}</strong>
+                        <span class="muted selection-detail">
+                            {{ selectedPerson.department ? selectedPerson.department.name : '—' }}｜{{ selectedPerson.email }}
+                        </span>
+                    </template>
+                    <span v-else class="muted">請先從下方清單點選一位正式報名者，再點擊「確認報到」。</span>
+                </div>
+                <button
+                    class="btn btn-large"
+                    type="button"
+                    data-testid="confirm-check-in"
+                    :disabled="!canSubmitCheckIn"
+                    @click="submitCheckIn"
+                >
+                    {{ submitting ? '報到處理中…' : selectedPerson?.attendance_status === 'present' ? '此報名者已報到' : '確認報到' }}
+                </button>
+            </section>
+
+            <section class="list-section">
+                <div class="list-head">
+                    <h2>正式報名名單（{{ registrations.length }} 筆）</h2>
+                    <span v-if="activeQuery" class="muted small">關鍵字：「{{ activeQuery }}」</span>
+                </div>
+
+                <p v-if="searching" class="muted empty">搜尋中…</p>
+                <p v-else-if="registrations.length === 0" class="muted empty">
+                    {{ activeQuery ? '查無符合條件的正式報名者。' : '目前還沒有正式報名者。' }}
+                </p>
+                <ul v-else class="card-list">
+                    <li v-for="person in registrations" :key="person.registration_id">
+                        <label
+                            :class="[
+                                'registrant-card',
+                                {
+                                    selected: selectedRegistrationId === person.registration_id,
+                                    checked: person.attendance_status === 'present',
+                                },
+                            ]"
+                        >
+                            <input
+                                type="radio"
+                                name="selected-registrant"
+                                :value="person.registration_id"
+                                :checked="selectedRegistrationId === person.registration_id"
+                                @change="selectRegistrant(person.registration_id)"
+                            />
+                            <div class="card-body">
+                                <div class="card-top">
+                                    <span class="person-name">{{ person.name }}</span>
+                                    <span :class="['badge', 'badge-' + statusTone(person.attendance_status)]">
+                                        {{ statusText(person.attendance_status) }}
+                                    </span>
+                                </div>
+                                <div class="person-meta">
+                                    <span>系所／單位：{{ person.department ? person.department.name : '—' }}</span>
+                                    <span class="person-email">{{ person.email }}</span>
+                                    <span v-if="person.attendance_status === 'present' && person.checked_in_at" class="checked-time">
+                                        報到時間：{{ formatDateTime(person.checked_in_at) }}
+                                    </span>
+                                </div>
+                            </div>
+                        </label>
+                    </li>
+                </ul>
+            </section>
+        </template>
+    </main>
+</template>
+
+<script setup>
+    import { computed, onMounted, ref } from 'vue'
+    import { useRoute } from 'vue-router'
+    import { request } from '../api'
+    import { attendanceLabel, attendanceTone, formatDateTime, formatRange, taipeiDateKey } from '../format'
+
+    const route = useRoute()
+    const event = ref(null)
+    const registrations = ref([])
+    const registrationCount = ref(0)
+    const checkedInCount = ref(0)
+
+    const query = ref('')
+    const activeQuery = ref('')
+    const selectedRegistrationId = ref(null)
+
+    const loading = ref(true)
+    const searching = ref(false)
+    const submitting = ref(false)
+    const loadError = ref('')
+    const feedback = ref(null)
+
+    const selectedPerson = computed(() =>
+        registrations.value.find((item) => item.registration_id === selectedRegistrationId.value) || null,
+    )
+
+    const unavailableReason = computed(() => {
+        if (!event.value) return ''
+        if (event.value.is_cancelled || event.value.status === '已取消') {
+            return '活動已取消，無法進行報到。'
+        }
+        const now = new Date()
+        const end = new Date(event.value.end_time)
+        if (!Number.isNaN(end.getTime()) && now.getTime() >= end.getTime()) {
+            return '活動已結束，無法進行報到。'
+        }
+        const startKey = taipeiDateKey(event.value.start_time)
+        const todayKey = taipeiDateKey(now)
+        if (startKey && todayKey && startKey !== todayKey) {
+            return '目前非活動當天，僅能在活動當天且結束前報到。'
+        }
+        return ''
+    })
+
+    const canSubmitCheckIn = computed(() =>
+        Boolean(selectedPerson.value) &&
+        selectedPerson.value.attendance_status !== 'present' &&
+        !unavailableReason.value &&
+        !submitting.value,
+    )
+
+    function statusText(status) {
+        if (status === 'present') return '已報到'
+        if (status === 'unrecorded') return '未報到'
+        return attendanceLabel(status)
+    }
+
+    function statusTone(status) {
+        return attendanceTone(status)
+    }
+
+    function formatError(e) {
+        if (e?.status === 403 || e?.code === 'UNIT_FORBIDDEN') {
+            return '你不是這個活動所屬單位的管理者，無法進行報到。'
+        }
+        if (e?.code === 'CHECK_IN_UNAVAILABLE') {
+            return e.message || '僅能在活動當天且結束前報到。'
+        }
+        if (e?.code === 'EVENT_CANCELLED') {
+            return e.message || '活動已取消，無法進行報到。'
+        }
+        if (e?.code === 'REGISTRATION_NOT_FOUND') {
+            return e.message || '找不到該活動的正式報名資料（候補者無法報到）。'
+        }
+        return e?.message || '操作失敗，請稍後再試。'
+    }
+
+    // Apply formal roster only; completely ignore waitlist and never auto-select.
+    function applyRoster(data) {
+        registrations.value = Array.isArray(data?.registrations) ? data.registrations : []
+        registrationCount.value = typeof data?.registration_count === 'number'
+            ? data.registration_count
+            : registrations.value.length
+        checkedInCount.value = typeof data?.checked_in_count === 'number'
+            ? data.checked_in_count
+            : registrations.value.filter((item) => item.attendance_status === 'present').length
+        selectedRegistrationId.value = null
+    }
+
+    async function fetchRoster(keyword) {
+        const trimmed = keyword.trim()
+        const path = trimmed
+            ? `/events/${route.params.id}/registrations?q=${encodeURIComponent(trimmed)}`
+            : `/events/${route.params.id}/registrations`
+        return request(path)
+    }
+
+    async function load() {
+        loading.value = true
+        loadError.value = ''
+        selectedRegistrationId.value = null
+        try {
+            const [detail, roster] = await Promise.all([
+                request(`/events/${route.params.id}`),
+                fetchRoster(''),
+            ])
+            event.value = detail
+            applyRoster(roster)
+        } catch (e) {
+            loadError.value = formatError(e)
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function search() {
+        searching.value = true
+        feedback.value = null
+        selectedRegistrationId.value = null
+        const trimmed = query.value.trim()
+        try {
+            const roster = await fetchRoster(trimmed)
+            activeQuery.value = trimmed
+            applyRoster(roster)
+        } catch (e) {
+            feedback.value = { ok: false, text: formatError(e) }
+        } finally {
+            searching.value = false
+        }
+    }
+
+    async function clearSearch() {
+        query.value = ''
+        await search()
+    }
+
+    function selectRegistrant(registrationId) {
+        selectedRegistrationId.value = registrationId
+        feedback.value = null
+    }
+
+    async function submitCheckIn() {
+        const target = selectedPerson.value
+        if (!target || target.attendance_status === 'present' || unavailableReason.value || submitting.value) return
+        submitting.value = true
+        feedback.value = null
+        try {
+            const result = await request(
+                `/events/${route.params.id}/registrations/${target.registration_id}/check-in`,
+                { method: 'POST' },
+            )
+            if (typeof result?.checked_in_count === 'number') {
+                checkedInCount.value = result.checked_in_count
+            }
+            if (typeof result?.registration_count === 'number') {
+                registrationCount.value = result.registration_count
+            }
+            registrations.value = registrations.value.map((item) =>
+                item.registration_id === target.registration_id
+                    ? {
+                        ...item,
+                        attendance_status: result?.attendance_status || 'present',
+                        checked_in_at: result?.checked_in_at || item.checked_in_at || new Date().toISOString(),
+                    }
+                    : item,
+            )
+            selectedRegistrationId.value = null
+            feedback.value = { ok: true, text: `已為「${target.name}」完成報到。` }
+        } catch (e) {
+            feedback.value = { ok: false, text: formatError(e) }
+        } finally {
+            submitting.value = false
+        }
+    }
+
+    onMounted(load)
+</script>
+
+<style scoped>
+    .checkin-page {
+        max-width: 680px;
+    }
+    .top-nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-bottom: 12px;
+    }
+    .back-link {
+        text-decoration: none;
+        font-weight: 600;
+    }
+    .summary-panel {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+        margin-bottom: 14px;
+    }
+    .summary-head h1 {
+        margin: 0 0 6px;
+        font-size: 1.3rem;
+        overflow-wrap: anywhere;
+    }
+    .meta {
+        margin: 2px 0;
+        font-size: 0.92rem;
+        overflow-wrap: anywhere;
+    }
+    .count-box {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 12px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: var(--info-bg);
+        color: var(--info);
+    }
+    .count-label {
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+    .count-value {
+        font-size: 1.15rem;
+    }
+    .alert-warn {
+        color: var(--warn);
+        background: var(--warn-bg);
+    }
+    .search-panel {
+        padding: 16px;
+        margin-bottom: 14px;
+    }
+    .search-label {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+    .search-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .search-row input {
+        flex: 1 1 200px;
+        min-width: 0;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #fff;
+        color: var(--text);
+    }
+    .search-row .btn {
+        min-height: 44px;
+    }
+    .hint {
+        margin: 8px 0 0;
+        font-size: 0.85rem;
+    }
+    .action-bar {
+        display: grid;
+        gap: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+    }
+    .selection-summary {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+    .selection-label {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--brand);
+    }
+    .selection-name {
+        font-size: 1.05rem;
+        overflow-wrap: anywhere;
+    }
+    .selection-detail {
+        font-size: 0.9rem;
+        overflow-wrap: anywhere;
+    }
+    .list-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px 12px;
+        margin-bottom: 10px;
+    }
+    .list-head h2 {
+        margin: 0;
+        font-size: 1.05rem;
+    }
+    .small {
+        font-size: 0.88rem;
+    }
+    .card-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 10px;
+    }
+    .registrant-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 14px;
+        min-height: 68px;
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .registrant-card input[type='radio'] {
+        flex: 0 0 auto;
+        width: 20px;
+        height: 20px;
+        margin: 3px 0 0;
+        accent-color: var(--brand);
+    }
+    .registrant-card.selected {
+        border-color: var(--brand);
+        background: var(--info-bg);
+    }
+    .registrant-card.checked {
+        background: #f8fbf9;
+    }
+    .registrant-card.checked.selected {
+        background: var(--info-bg);
+    }
+    .card-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: grid;
+        gap: 6px;
+    }
+    .card-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+    }
+    .person-name {
+        font-size: 1.05rem;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+    .person-meta {
+        display: grid;
+        gap: 2px;
+        font-size: 0.9rem;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+    }
+    .person-email {
+        word-break: break-all;
+    }
+    .checked-time {
+        color: var(--ok);
+        font-size: 0.85rem;
+    }
+    .empty {
+        padding: 28px 0;
+        text-align: center;
+    }
+</style>
