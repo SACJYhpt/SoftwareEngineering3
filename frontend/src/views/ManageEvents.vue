@@ -21,6 +21,7 @@
                 <input v-model="showClosed" type="checkbox" />
                 顯示已結束與已取消的活動
             </label>
+            <span class="muted small">勾選可查看已結束活動並於 7 天內修正出席狀態</span>
         </div>
 
         <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ message.text }}</p>
@@ -58,6 +59,7 @@
                         <td class="ops">
                             <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/registrations`">名單</router-link>
                             <router-link v-if="editable(event)" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/check-in`">報到</router-link>
+                            <router-link v-if="event.status === '已結束'" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/attendance`">出席名單</router-link>
                             <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/cancellation-requests`">取消申請</router-link>
                             <template v-if="editable(event)">
                                 <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/edit`">修改</router-link>
@@ -192,5 +194,8 @@
     .empty {
         padding: 32px 0;
         text-align: center;
+    }
+    .small {
+        font-size: 0.88rem;
     }
 </style>

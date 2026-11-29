@@ -16,6 +16,13 @@
                     >
                         報到
                     </router-link>
+                    <router-link
+                        v-if="event.status === '已結束'"
+                        class="btn btn-small"
+                        :to="`/manage/events/${route.params.id}/attendance`"
+                    >
+                        出席名單
+                    </router-link>
                 </div>
             </div>
             <p class="muted">名單含個人資料，僅供辦理本活動使用。</p>
