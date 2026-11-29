@@ -103,7 +103,9 @@ describe('CheckIn.vue (ER-US-G04)', () => {
   })
 
   afterEach(() => {
+    vi.clearAllTimers()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('searches by partial name, never auto-selects same-name or single results, ignores waitlist, and checks in only the selected person', async () => {
@@ -286,6 +288,213 @@ describe('CheckIn.vue (ER-US-G04)', () => {
     await flushPromises()
 
     expect(wrapper.find('.alert-error').text()).toContain('僅能在活動當天且結束前報到或撤銷')
+    wrapper.unmount()
+  })
+})
+
+describe('CheckIn.vue live polling (ER-US-G05)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    mockRequest.mockReset()
+  })
+
+  afterEach(() => {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('silently polls every 5000ms with active query, preserves search input, syncs count, clears selection if checked in remotely, and stops on unmount', async () => {
+    const initial = makeRoster({
+      checked_in_count: 1,
+      check_in_used: true,
+      registrations: [
+        {
+          ...makeRoster().registrations[0],
+          attendance_status: 'present',
+          checked_in_at: '2026-06-15T01:30:00Z',
+        },
+        makeRoster().registrations[1],
+      ],
+    })
+    const searched = initial
+    const polledUpdated = makeRoster({
+      checked_in_count: 2,
+      check_in_used: true,
+      registrations: [
+        {
+          ...makeRoster().registrations[0],
+          attendance_status: 'present',
+          checked_in_at: '2026-06-15T01:30:00Z',
+        },
+        {
+          ...makeRoster().registrations[1],
+          attendance_status: 'present',
+          checked_in_at: '2026-06-15T02:00:05Z',
+        },
+      ],
+    })
+
+    mockRequest
+      .mockResolvedValueOnce(makeEvent())
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce(searched)
+      .mockResolvedValueOnce(polledUpdated)
+
+    const wrapper = mount(CheckIn, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('已報到 1 ／ 正式 2')
+
+    // Apply a search keyword ("王小"), then select the unchecked registrant (102) and type draft text.
+    await wrapper.get('#checkin-search').setValue('王小')
+    await wrapper.get('form.search-panel').trigger('submit')
+    await flushPromises()
+
+    await wrapper.findAll('input[type="radio"]')[1].setValue(true)
+    expect(wrapper.get('[data-testid="confirm-check-in"]').attributes('disabled')).toBeUndefined()
+
+    // Another manager checks in registration 102 remotely; advance 5000ms to trigger poll.
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+
+    expect(mockRequest).toHaveBeenNthCalledWith(4, '/events/42/registrations?q=%E7%8E%8B%E5%B0%8F')
+    expect(wrapper.text()).toContain('已報到 2 ／ 正式 2')
+    // Search box text is preserved during silent poll.
+    expect(wrapper.get('#checkin-search').element.value).toBe('王小')
+    // Because 102 is now checked in remotely, selection is cleared and confirm button is disabled.
+    expect(wrapper.get('[data-testid="confirm-check-in"]').attributes('disabled')).toBeDefined()
+
+    // Unmount and advance 15000ms -> zero further requests.
+    const callsBeforeUnmount = mockRequest.mock.calls.length
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(15000)
+    await flushPromises()
+    expect(mockRequest).toHaveBeenCalledTimes(callsBeforeUnmount)
+  })
+
+  it('stops polling when background poll receives 403 UNIT_FORBIDDEN', async () => {
+    const forbiddenError = new ApiError(403, 'UNIT_FORBIDDEN', '無此單位管理權限')
+    mockRequest
+      .mockResolvedValueOnce(makeEvent())
+      .mockResolvedValueOnce(makeRoster())
+      .mockRejectedValueOnce(forbiddenError)
+
+    const wrapper = mount(CheckIn, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    // First poll hits 403 and must stop the timer.
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(mockRequest).toHaveBeenCalledTimes(3)
+
+    // Subsequent ticks must not issue any more requests.
+    await vi.advanceTimersByTimeAsync(15000)
+    await flushPromises()
+    expect(mockRequest).toHaveBeenCalledTimes(3)
+    wrapper.unmount()
+  })
+})
+
+describe('CheckIn.vue undo check-in (ER-US-G06)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    mockRequest.mockReset()
+  })
+
+  afterEach(() => {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('requires confirmation before undoing, skips DELETE on cancel, and restores status & decrements count on confirm', async () => {
+    const rosterWithOneChecked = makeRoster({
+      checked_in_count: 1,
+      check_in_used: true,
+      registrations: [
+        {
+          ...makeRoster().registrations[0],
+          attendance_status: 'present',
+          checked_in_at: '2026-06-15T01:45:00Z',
+        },
+        makeRoster().registrations[1],
+      ],
+    })
+
+    mockRequest
+      .mockResolvedValueOnce(makeEvent())
+      .mockResolvedValueOnce(rosterWithOneChecked)
+      .mockResolvedValueOnce({
+        event_id: 42,
+        registration_count: 2,
+        checked_in_count: 0,
+        check_in_used: true,
+        registration_id: 101,
+        attendance_status: 'unrecorded',
+      })
+
+    const confirmSpy = vi.spyOn(window, 'confirm')
+
+    const wrapper = mount(CheckIn, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('已報到 1 ／ 正式 2')
+    // Only the checked-in registrant (101) has an undo button.
+    expect(wrapper.find('[data-testid="undo-check-in-101"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="undo-check-in-102"]').exists()).toBe(false)
+
+    // 1. Cancel confirmation -> no DELETE sent, count and status unchanged.
+    confirmSpy.mockReturnValueOnce(false)
+    await wrapper.get('[data-testid="undo-check-in-101"]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('王小明'))
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('ming.cs@ntou.edu.tw'))
+    expect(mockRequest).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('已報到 1 ／ 正式 2')
+
+    // 2. Confirm undo -> sends DELETE, restores 未報到, decrements count to 0 / 2.
+    confirmSpy.mockReturnValueOnce(true)
+    await wrapper.get('[data-testid="undo-check-in-101"]').trigger('click')
+    await flushPromises()
+
+    expect(mockRequest).toHaveBeenNthCalledWith(3, '/events/42/registrations/101/check-in', {
+      method: 'DELETE',
+    })
+    expect(wrapper.text()).toContain('已報到 0 ／ 正式 2')
+    expect(wrapper.find('[data-testid="undo-check-in-101"]').exists()).toBe(false)
+    expect(wrapper.findAll('.registrant-card')[0].text()).toContain('未報到')
+    wrapper.unmount()
+  })
+
+  it('disables undo button when event is not today', async () => {
+    const rosterWithOneChecked = makeRoster({
+      checked_in_count: 1,
+      registrations: [
+        {
+          ...makeRoster().registrations[0],
+          attendance_status: 'present',
+          checked_in_at: '2026-06-15T01:45:00Z',
+        },
+      ],
+    })
+    mockRequest
+      .mockResolvedValueOnce(
+        makeEvent({
+          start_time: '2026-06-14T06:00:00Z',
+          end_time: '2026-06-14T09:00:00Z',
+        }),
+      )
+      .mockResolvedValueOnce(rosterWithOneChecked)
+
+    const wrapper = mount(CheckIn, { global: { stubs: STUBS } })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="undo-check-in-101"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
   })
 })
 

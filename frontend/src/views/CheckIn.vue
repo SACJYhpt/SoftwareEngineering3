@@ -92,16 +92,18 @@
                     {{ activeQuery ? '查無符合條件的正式報名者。' : '目前還沒有正式報名者。' }}
                 </p>
                 <ul v-else class="card-list">
-                    <li v-for="person in registrations" :key="person.registration_id">
-                        <label
-                            :class="[
-                                'registrant-card',
-                                {
-                                    selected: selectedRegistrationId === person.registration_id,
-                                    checked: person.attendance_status === 'present',
-                                },
-                            ]"
-                        >
+                    <li
+                        v-for="person in registrations"
+                        :key="person.registration_id"
+                        :class="[
+                            'registrant-card',
+                            {
+                                selected: selectedRegistrationId === person.registration_id,
+                                checked: person.attendance_status === 'present',
+                            },
+                        ]"
+                    >
+                        <label class="card-select">
                             <input
                                 type="radio"
                                 name="selected-registrant"
@@ -125,6 +127,18 @@
                                 </div>
                             </div>
                         </label>
+                        <!-- 撤銷誤按報到 (ER-US-G06) -->
+                        <div v-if="person.attendance_status === 'present'" class="card-actions">
+                            <button
+                                class="btn btn-outline btn-danger-outline btn-small undo-btn"
+                                type="button"
+                                :data-testid="`undo-check-in-${person.registration_id}`"
+                                :disabled="Boolean(unavailableReason) || undoingId === person.registration_id || submitting"
+                                @click="undoCheckIn(person)"
+                            >
+                                {{ undoingId === person.registration_id ? '撤銷中…' : '撤銷報到' }}
+                            </button>
+                        </div>
                     </li>
                 </ul>
             </section>
@@ -133,10 +147,12 @@
 </template>
 
 <script setup>
-    import { computed, onMounted, ref } from 'vue'
+    import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
     import { useRoute } from 'vue-router'
     import { request } from '../api'
     import { attendanceLabel, attendanceTone, formatDateTime, formatRange, taipeiDateKey } from '../format'
+
+    const POLL_INTERVAL_MS = 5000
 
     const route = useRoute()
     const event = ref(null)
@@ -151,8 +167,13 @@
     const loading = ref(true)
     const searching = ref(false)
     const submitting = ref(false)
+    const undoingId = ref(null)
     const loadError = ref('')
     const feedback = ref(null)
+
+    let pollTimer = null
+    let isPolling = false
+    let unmounted = false
 
     const selectedPerson = computed(() =>
         registrations.value.find((item) => item.registration_id === selectedRegistrationId.value) || null,
@@ -180,7 +201,8 @@
         Boolean(selectedPerson.value) &&
         selectedPerson.value.attendance_status !== 'present' &&
         !unavailableReason.value &&
-        !submitting.value,
+        !submitting.value &&
+        undoingId.value === null,
     )
 
     function statusText(status) {
@@ -210,7 +232,10 @@
     }
 
     // Apply formal roster only; completely ignore waitlist and never auto-select.
-    function applyRoster(data) {
+    // During background polling (preserveSelection=true), keep the staff's in-progress selection
+    // unless that registrant disappeared or was already checked in by another manager.
+    function applyRoster(data, { preserveSelection = false } = {}) {
+        const previousSelectedId = selectedRegistrationId.value
         registrations.value = Array.isArray(data?.registrations) ? data.registrations : []
         registrationCount.value = typeof data?.registration_count === 'number'
             ? data.registration_count
@@ -218,7 +243,25 @@
         checkedInCount.value = typeof data?.checked_in_count === 'number'
             ? data.checked_in_count
             : registrations.value.filter((item) => item.attendance_status === 'present').length
-        selectedRegistrationId.value = null
+
+        if (preserveSelection && previousSelectedId !== null) {
+            const match = registrations.value.find((item) => item.registration_id === previousSelectedId)
+            selectedRegistrationId.value = match && match.attendance_status !== 'present' ? previousSelectedId : null
+        } else {
+            selectedRegistrationId.value = null
+        }
+    }
+
+    function stopPolling() {
+        if (pollTimer !== null) {
+            clearInterval(pollTimer)
+            pollTimer = null
+        }
+    }
+
+    function startPolling() {
+        stopPolling()
+        pollTimer = setInterval(pollRoster, POLL_INTERVAL_MS)
     }
 
     async function fetchRoster(keyword) {
@@ -227,6 +270,36 @@
             ? `/events/${route.params.id}/registrations?q=${encodeURIComponent(trimmed)}`
             : `/events/${route.params.id}/registrations`
         return request(path)
+    }
+
+    // Silent background poll for live attendance count & roster sync (ER-US-G05).
+    async function pollRoster() {
+        if (
+            unmounted ||
+            loading.value ||
+            searching.value ||
+            submitting.value ||
+            undoingId.value !== null ||
+            isPolling
+        ) {
+            return
+        }
+        isPolling = true
+        try {
+            const roster = await fetchRoster(activeQuery.value)
+            if (!unmounted) {
+                applyRoster(roster, { preserveSelection: true })
+            }
+        } catch (e) {
+            if (
+                [401, 403, 404].includes(e?.status) ||
+                ['AUTH_REQUIRED', 'INVALID_TOKEN', 'UNIT_FORBIDDEN', 'EVENT_NOT_FOUND'].includes(e?.code)
+            ) {
+                stopPolling()
+            }
+        } finally {
+            isPolling = false
+        }
     }
 
     async function load() {
@@ -240,8 +313,12 @@
             ])
             event.value = detail
             applyRoster(roster)
+            if (!unmounted) {
+                startPolling()
+            }
         } catch (e) {
             loadError.value = formatError(e)
+            stopPolling()
         } finally {
             loading.value = false
         }
@@ -307,7 +384,48 @@
         }
     }
 
+    async function undoCheckIn(person) {
+        if (!person || unavailableReason.value || undoingId.value !== null || submitting.value) return
+        const confirmed = window.confirm(`確定要撤銷「${person.name}（${person.email}）」的報到狀態嗎？`)
+        if (!confirmed) return
+        undoingId.value = person.registration_id
+        feedback.value = null
+        try {
+            const result = await request(
+                `/events/${route.params.id}/registrations/${person.registration_id}/check-in`,
+                { method: 'DELETE' },
+            )
+            if (typeof result?.checked_in_count === 'number') {
+                checkedInCount.value = result.checked_in_count
+            }
+            if (typeof result?.registration_count === 'number') {
+                registrationCount.value = result.registration_count
+            }
+            registrations.value = registrations.value.map((item) =>
+                item.registration_id === person.registration_id
+                    ? {
+                        ...item,
+                        attendance_status: result?.attendance_status || 'unrecorded',
+                        checked_in_at: null,
+                    }
+                    : item,
+            )
+            if (selectedRegistrationId.value === person.registration_id) {
+                selectedRegistrationId.value = null
+            }
+            feedback.value = { ok: true, text: `已撤銷「${person.name}」的報到狀態。` }
+        } catch (e) {
+            feedback.value = { ok: false, text: formatError(e) }
+        } finally {
+            undoingId.value = null
+        }
+    }
+
     onMounted(load)
+    onBeforeUnmount(() => {
+        unmounted = true
+        stopPolling()
+    })
 </script>
 
 <style scoped>
@@ -442,18 +560,22 @@
         gap: 10px;
     }
     .registrant-card {
-        display: flex;
-        align-items: flex-start;
-        gap: 12px;
+        display: grid;
+        gap: 10px;
         padding: 14px;
         min-height: 68px;
         background: var(--surface);
         border: 2px solid var(--border);
         border-radius: 10px;
-        cursor: pointer;
         transition: border-color 0.15s ease, background-color 0.15s ease;
     }
-    .registrant-card input[type='radio'] {
+    .card-select {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        cursor: pointer;
+    }
+    .card-select input[type='radio'] {
         flex: 0 0 auto;
         width: 20px;
         height: 20px;
@@ -469,6 +591,22 @@
     }
     .registrant-card.checked.selected {
         background: var(--info-bg);
+    }
+    .card-actions {
+        display: flex;
+        justify-content: flex-end;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+    }
+    .btn-danger-outline {
+        border-color: var(--danger);
+        color: var(--danger);
+    }
+    .btn-danger-outline:hover:not(:disabled) {
+        background: var(--danger-bg);
+    }
+    .undo-btn {
+        min-height: 36px;
     }
     .card-body {
         flex: 1 1 auto;
