@@ -38,7 +38,20 @@
                         <tr v-for="user in result.items" :key="user.id">
                             <td>{{ user.name }}</td>
                             <td class="email">{{ user.email }}</td>
-                            <td class="nowrap">{{ IDENTITY_LABELS[user.identity] || '—' }}</td>
+                            <td class="nowrap">
+                                <div class="identity-cell">
+                                    <span>{{ IDENTITY_LABELS[user.identity] || '—' }}</span>
+                                    <button
+                                        class="btn btn-outline btn-small"
+                                        type="button"
+                                        :data-testid="`correct-identity-${user.id}`"
+                                        :disabled="busy || correctingBusy"
+                                        @click="openCorrectDialog(user)"
+                                    >
+                                        更正身分別
+                                    </button>
+                                </div>
+                            </td>
                             <td>{{ user.department ? user.department.name : '—' }}</td>
                             <td class="nowrap">{{ ROLE_LABELS[user.role] }}</td>
                             <td class="units-col">
@@ -69,13 +82,25 @@
                 <button class="btn btn-outline btn-small" :disabled="page >= pages" @click="search(page + 1)">下一頁</button>
             </div>
         </template>
+
+        <IdentityCorrectDialog
+            :open="Boolean(correctingUser)"
+            :user="correctingUser"
+            :units="units"
+            :submitting="correctingBusy"
+            :error-message="correctingError"
+            @cancel="closeCorrectDialog"
+            @confirm="submitIdentityCorrection"
+        />
     </section>
 </template>
 
 <script setup>
     import { computed, onMounted, reactive, ref } from 'vue'
     import { request } from '../../api'
+    import { auth, refreshUser } from '../../auth'
     import { IDENTITY_LABELS, ROLE_LABELS } from '../../format'
+    import IdentityCorrectDialog from './IdentityCorrectDialog.vue'
 
     const PAGE_SIZE = 20
     const filters = reactive({ q: '', unit_id: '', role: '' })
@@ -88,6 +113,9 @@
     const message = ref(null)
     const busy = ref(false)
     const assignChoice = reactive({})
+    const correctingUser = ref(null)
+    const correctingBusy = ref(false)
+    const correctingError = ref('')
 
     const pages = computed(() => Math.max(1, Math.ceil(result.value.total / PAGE_SIZE)))
 
@@ -145,6 +173,58 @@
         change(user, unit, false)
     }
 
+    function openCorrectDialog(user) {
+        correctingUser.value = user
+        correctingError.value = ''
+        message.value = null
+    }
+
+    function closeCorrectDialog() {
+        if (correctingBusy.value) return
+        correctingUser.value = null
+        correctingError.value = ''
+    }
+
+    // Update the row in-place from the PATCH response so we don't trigger an extra
+    // GET /admin/users call (which would write an extraneous user.search audit record).
+    async function submitIdentityCorrection(payload) {
+        const target = correctingUser.value
+        if (!target || correctingBusy.value) return
+        correctingBusy.value = true
+        correctingError.value = ''
+        try {
+            const updated = await request(`/admin/users/${target.id}/identity`, {
+                method: 'PATCH',
+                body: payload,
+            })
+            result.value = {
+                ...result.value,
+                items: result.value.items.map((item) =>
+                    item.id === target.id
+                        ? {
+                            ...item,
+                            identity: updated.identity,
+                            department: updated.department ?? item.department,
+                            role: updated.role ?? item.role,
+                        }
+                        : item,
+                ),
+            }
+            if (auth.user && target.id === auth.user.id) {
+                await refreshUser()
+            }
+            message.value = {
+                ok: true,
+                text: `已將「${target.name}」的身分別更正為「${IDENTITY_LABELS[updated.identity] || updated.identity}」，並寫入稽核紀錄。`,
+            }
+            correctingUser.value = null
+        } catch (e) {
+            correctingError.value = e.message
+        } finally {
+            correctingBusy.value = false
+        }
+    }
+
     onMounted(async () => {
         try {
             units.value = await request('/admin/units')
@@ -188,6 +268,11 @@
     }
     .users .nowrap {
         white-space: nowrap;
+    }
+    .identity-cell {
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
     .users .email {
         overflow-wrap: anywhere;
