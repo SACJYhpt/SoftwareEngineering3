@@ -23,9 +23,20 @@
                     >
                         出席名單
                     </router-link>
+                    <button
+                        class="btn btn-outline btn-small"
+                        type="button"
+                        data-testid="export-csv"
+                        :disabled="exporting"
+                        @click="exportCsv"
+                    >
+                        {{ exporting ? '匯出中…' : '匯出正式名單 CSV' }}
+                    </button>
                 </div>
             </div>
             <p class="muted">名單含個人資料，僅供辦理本活動使用。</p>
+            <p v-if="exportError" class="alert alert-error" role="alert">{{ exportError }}</p>
+            <p v-else-if="exportSuccess" class="alert alert-ok" role="status">{{ exportSuccess }}</p>
             <p v-if="roster.registrations.length === 0" class="muted empty">目前還沒有人報名。</p>
             <div v-else class="table-wrap">
                 <table class="table">
@@ -52,7 +63,7 @@
 <script setup>
     import { onMounted, ref } from 'vue'
     import { useRoute } from 'vue-router'
-    import { request } from '../api'
+    import { download, request } from '../api'
     import { IDENTITY_LABELS, capacityText, formatDateTime } from '../format'
 
     const route = useRoute()
@@ -60,6 +71,31 @@
     const roster = ref(null)
     const loading = ref(true)
     const error = ref('')
+    const exporting = ref(false)
+    const exportError = ref('')
+    const exportSuccess = ref('')
+
+    // Export formal roster CSV via download() so the backend's UTF-8 BOM is preserved intact (ER-US-G02).
+    async function exportCsv() {
+        if (exporting.value) return
+        exporting.value = true
+        exportError.value = ''
+        exportSuccess.value = ''
+        try {
+            await download(
+                `/events/${route.params.id}/registrations.csv`,
+                `event-${route.params.id}-registrations.csv`,
+            )
+            exportSuccess.value = '已開始下載正式名單 CSV。'
+        } catch (e) {
+            exportError.value =
+                e?.status === 403 || e?.code === 'UNIT_FORBIDDEN'
+                    ? '你不是這個活動所屬單位的管理者，無法匯出名單。'
+                    : e?.message || '匯出失敗，請稍後再試。'
+        } finally {
+            exporting.value = false
+        }
+    }
 
     onMounted(async () => {
         try {
