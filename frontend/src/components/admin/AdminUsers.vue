@@ -27,6 +27,9 @@
         <!-- The table stays on screen while it refreshes after a change, so the page does not jump. -->
         <p v-if="loading && !loaded" class="muted">載入中…</p>
         <p v-else-if="error" class="alert alert-error">{{ error }}</p>
+        <p v-else-if="!loaded" class="muted empty">
+            請輸入條件或直接點擊「搜尋」查詢使用者（每次查詢皆會寫入系統稽核紀錄）。
+        </p>
         <template v-else>
             <p class="muted">共 {{ result.total }} 位使用者</p>
             <div :class="['table-wrap', { refreshing: loading }]">
@@ -38,7 +41,20 @@
                         <tr v-for="user in result.items" :key="user.id">
                             <td>{{ user.name }}</td>
                             <td class="email">{{ user.email }}</td>
-                            <td class="nowrap">{{ IDENTITY_LABELS[user.identity] || '—' }}</td>
+                            <td class="nowrap">
+                                <div class="identity-cell">
+                                    <span>{{ IDENTITY_LABELS[user.identity] || '—' }}</span>
+                                    <button
+                                        class="btn btn-outline btn-small"
+                                        type="button"
+                                        :data-testid="`correct-identity-${user.id}`"
+                                        :disabled="busy || correctingBusy"
+                                        @click="openCorrectDialog(user)"
+                                    >
+                                        更正身分別
+                                    </button>
+                                </div>
+                            </td>
                             <td>{{ user.department ? user.department.name : '—' }}</td>
                             <td class="nowrap">{{ ROLE_LABELS[user.role] }}</td>
                             <td class="units-col">
@@ -69,25 +85,40 @@
                 <button class="btn btn-outline btn-small" :disabled="page >= pages" @click="search(page + 1)">下一頁</button>
             </div>
         </template>
+
+        <IdentityCorrectDialog
+            :open="Boolean(correctingUser)"
+            :user="correctingUser"
+            :units="units"
+            :submitting="correctingBusy"
+            :error-message="correctingError"
+            @cancel="closeCorrectDialog"
+            @confirm="submitIdentityCorrection"
+        />
     </section>
 </template>
 
 <script setup>
     import { computed, onMounted, reactive, ref } from 'vue'
     import { request } from '../../api'
+    import { auth, refreshUser } from '../../auth'
     import { IDENTITY_LABELS, ROLE_LABELS } from '../../format'
+    import IdentityCorrectDialog from './IdentityCorrectDialog.vue'
 
     const PAGE_SIZE = 20
     const filters = reactive({ q: '', unit_id: '', role: '' })
     const units = ref([])
     const result = ref({ items: [], total: 0 })
     const page = ref(1)
-    const loading = ref(true)
+    const loading = ref(false)
     const loaded = ref(false)
     const error = ref('')
     const message = ref(null)
     const busy = ref(false)
     const assignChoice = reactive({})
+    const correctingUser = ref(null)
+    const correctingBusy = ref(false)
+    const correctingError = ref('')
 
     const pages = computed(() => Math.max(1, Math.ceil(result.value.total / PAGE_SIZE)))
 
@@ -145,13 +176,66 @@
         change(user, unit, false)
     }
 
+    function openCorrectDialog(user) {
+        correctingUser.value = user
+        correctingError.value = ''
+        message.value = null
+    }
+
+    function closeCorrectDialog() {
+        if (correctingBusy.value) return
+        correctingUser.value = null
+        correctingError.value = ''
+    }
+
+    // Update the row in-place from the PATCH response so we don't trigger an extra
+    // GET /admin/users call (which would write an extraneous user.search audit record).
+    async function submitIdentityCorrection(payload) {
+        const target = correctingUser.value
+        if (!target || correctingBusy.value) return
+        correctingBusy.value = true
+        correctingError.value = ''
+        try {
+            const updated = await request(`/admin/users/${target.id}/identity`, {
+                method: 'PATCH',
+                body: payload,
+            })
+            result.value = {
+                ...result.value,
+                items: result.value.items.map((item) =>
+                    item.id === target.id
+                        ? {
+                            ...item,
+                            identity: updated.identity,
+                            department: updated.department ?? item.department,
+                            role: updated.role ?? item.role,
+                        }
+                        : item,
+                ),
+            }
+            if (auth.user && target.id === auth.user.id) {
+                await refreshUser()
+            }
+            message.value = {
+                ok: true,
+                text: `已將「${target.name}」的身分別更正為「${IDENTITY_LABELS[updated.identity] || updated.identity}」，並寫入稽核紀錄。`,
+            }
+            correctingUser.value = null
+        } catch (e) {
+            correctingError.value = e.message
+        } finally {
+            correctingBusy.value = false
+        }
+    }
+
+    // Do not auto-search on mount so opening /admin or switching to Audit Logs
+    // does not write an unintended user.search audit log.
     onMounted(async () => {
         try {
             units.value = await request('/admin/units')
         } catch (e) {
             error.value = e.message
         }
-        await search(1)
     })
 </script>
 
@@ -188,6 +272,11 @@
     }
     .users .nowrap {
         white-space: nowrap;
+    }
+    .identity-cell {
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
     .users .email {
         overflow-wrap: anywhere;
@@ -231,5 +320,9 @@
         justify-content: center;
         gap: 12px;
         margin-top: 12px;
+    }
+    .empty {
+        padding: 32px 0;
+        text-align: center;
     }
 </style>

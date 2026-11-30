@@ -59,12 +59,16 @@
                             <td><router-link :to="`/events/${event.id}`">{{ event.name }}</router-link></td>
                             <td>{{ formatDateTime(event.start_time) }}</td>
                             <td>{{ event.unit.name }}</td>
-                            <td>{{ event.attendance_status }}</td>
+                            <td>
+                                <span :class="['badge', 'badge-' + attendanceTone(event.attendance_status)]">
+                                    {{ attendanceLabel(event.attendance_status) }}
+                                </span>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <p class="muted small">報到功能上線前，出席狀態顯示「未記錄」。</p>
+            <p class="muted small">未使用報到功能的活動，出席狀態顯示「未記錄」。</p>
         </section>
     </main>
 </template>
@@ -72,7 +76,7 @@
 <script setup>
     import { onMounted, ref } from 'vue'
     import { request } from '../api'
-    import { STATUS_TONE, formatDateTime, formatRange } from '../format'
+    import { STATUS_TONE, attendanceLabel, attendanceTone, formatDateTime, formatRange } from '../format'
 
     const tab = ref('upcoming')
     const upcoming = ref([])

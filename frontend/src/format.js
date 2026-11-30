@@ -121,3 +121,36 @@ export const STATUS_TONE = {
   已結束: 'muted',
   已取消: 'danger',
 }
+
+export const ATTENDANCE_LABELS = {
+  unrecorded: '未記錄',
+  present: '出席',
+  absent: '缺席',
+  leave: '請假',
+}
+
+export const ATTENDANCE_TONE = {
+  unrecorded: 'muted',
+  present: 'ok',
+  absent: 'danger',
+  leave: 'info',
+  未記錄: 'muted',
+  出席: 'ok',
+  缺席: 'danger',
+  請假: 'info',
+}
+
+export function attendanceLabel(status) {
+  return ATTENDANCE_LABELS[status] || status || '未記錄'
+}
+
+export function attendanceTone(status) {
+  return ATTENDANCE_TONE[status] || 'muted'
+}
+
+// Date string ("YYYY-MM-DD") in Taiwan time (UTC+8) for same-day checks.
+export function taipeiDateKey(value) {
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Date(date.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+}

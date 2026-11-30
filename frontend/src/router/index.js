@@ -16,6 +16,8 @@ import ManageEvents from '../views/ManageEvents.vue'
 import ManageCancellationRequests from '../views/ManageCancellationRequests.vue'
 import EditEvent from '../views/EditEvent.vue'
 import Roster from '../views/Roster.vue'
+import CheckIn from '../views/CheckIn.vue'
+import ManageAttendance from '../views/ManageAttendance.vue'
 import OrganizerTerms from '../views/OrganizerTerms.vue'
 import Admin from '../views/Admin.vue'
 
@@ -38,6 +40,8 @@ const routes = [
     { path: '/manage/events/:id(\\d+)/edit', component: EditEvent, meta: { requiresManager: true } }, // 修改活動 (ER-US-F01)
     { path: '/manage/events/:id(\\d+)/cancellation-requests', component: ManageCancellationRequests, meta: { requiresManager: true } }, // 取消申請審核 (ER-US-E02)
     { path: '/manage/events/:id(\\d+)/registrations', component: Roster, meta: { requiresManager: true } }, // 名單 (ER-US-G01)
+    { path: '/manage/events/:id(\\d+)/check-in', component: CheckIn, meta: { requiresManager: true } }, // 現場報到 (ER-US-G04、G05、G06)
+    { path: '/manage/events/:id(\\d+)/attendance', component: ManageAttendance, meta: { requiresManager: true } }, // 結束後出席名單與修正 (ER-US-H01)
     { path: '/admin', component: Admin, meta: { requiresAdmin: true } }, // 系統管理 (ER-US-I01、I02、I05、I06、I12、J02、J03)
     { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
