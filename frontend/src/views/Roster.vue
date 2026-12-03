@@ -38,10 +38,11 @@
             <p v-if="exportError" class="alert alert-error" role="alert">{{ exportError }}</p>
             <p v-else-if="exportSuccess" class="alert alert-ok" role="status">{{ exportSuccess }}</p>
             <p v-if="roster.registrations.length === 0" class="muted empty">目前還沒有人報名。</p>
-            <div v-else class="table-wrap">
+            <p v-if="roster.waitlist?.length" class="badge badge-warn">候補 {{ roster.waitlist.length }} 人</p>
+            <div v-if="roster.registrations.length" class="table-wrap">
                 <table class="table">
                     <thead>
-                        <tr><th>#</th><th>姓名</th><th>Email</th><th>身分別</th><th>系所／單位</th><th>年級</th><th>報名時間</th></tr>
+                        <tr><th>#</th><th>姓名</th><th>Email</th><th>身分別</th><th>系所／單位</th><th>年級</th><th>報名時間</th><th>操作</th></tr>
                     </thead>
                     <tbody>
                         <tr v-for="(person, index) in roster.registrations" :key="person.registration_id">
@@ -52,9 +53,44 @@
                             <td>{{ person.department ? person.department.name : '—' }}</td>
                             <td>{{ person.grade || '—' }}</td>
                             <td>{{ formatDateTime(person.registered_at) }}</td>
+                            <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'registered')">移出</button></td>
                         </tr>
                     </tbody>
                 </table>
+            </div>
+            <section v-if="roster.waitlist?.length" class="waitlist-section">
+                <h2>候補名單</h2>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>順位</th><th>姓名</th><th>Email</th><th>身分別</th><th>系所／單位</th><th>年級</th><th>候補時間</th><th>操作</th></tr></thead>
+                        <tbody>
+                            <tr v-for="(person, index) in roster.waitlist" :key="person.registration_id">
+                                <td>{{ person.waitlist_position ?? index + 1 }}</td>
+                                <td>{{ person.name }}</td><td>{{ person.email }}</td>
+                                <td>{{ IDENTITY_LABELS[person.identity] || '—' }}</td>
+                                <td>{{ person.department?.name || '—' }}</td><td>{{ person.grade || '—' }}</td>
+                                <td>{{ formatDateTime(person.waitlisted_at || person.registered_at) }}</td>
+                                <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'waitlisted')">移出</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <div v-if="removeTarget" class="dialog-backdrop" role="presentation">
+                <section class="panel remove-dialog" role="dialog" aria-modal="true" aria-labelledby="remove-title">
+                    <h2 id="remove-title">移出名單</h2>
+                    <p>即將移出：<strong>{{ removeTarget.person.name }}</strong>（{{ removeTarget.type === 'waitlisted' ? '候補名單' : '正式報名名單' }}）</p>
+                    <label class="field">移出原因
+                        <textarea v-model="removeReason" rows="3" placeholder="請填寫移出原因"></textarea>
+                    </label>
+                    <p v-if="removeError" class="alert alert-error">{{ removeError }}</p>
+                    <div class="dialog-actions">
+                        <button class="btn btn-outline" type="button" :disabled="removing" @click="removeTarget = null">返回</button>
+                        <button class="btn btn-danger" type="button" :disabled="removing || !removeReason.trim()" @click="confirmRemove">
+                            {{ removing ? '處理中…' : '確認移出' }}
+                        </button>
+                    </div>
+                </section>
             </div>
         </template>
     </main>
@@ -74,6 +110,10 @@
     const exporting = ref(false)
     const exportError = ref('')
     const exportSuccess = ref('')
+    const removeTarget = ref(null)
+    const removeReason = ref('')
+    const removeError = ref('')
+    const removing = ref(false)
 
     // Export formal roster CSV via download() so the backend's UTF-8 BOM is preserved intact (ER-US-G02).
     async function exportCsv() {
@@ -97,14 +137,42 @@
         }
     }
 
+    function beginRemove(person, type) {
+        removeTarget.value = { person, type }
+        removeReason.value = ''
+        removeError.value = ''
+    }
+
+    async function confirmRemove() {
+        if (!removeTarget.value || !removeReason.value.trim() || removing.value) return
+        const { person, type } = removeTarget.value
+        if (!window.confirm(`確定要將「${person.name}」移出${type === 'waitlisted' ? '候補' : '報名'}名單嗎？此操作無法直接復原。`)) return
+        removing.value = true
+        removeError.value = ''
+        try {
+            const path = `/events/${route.params.id}/registrations/${person.registration_id}/remove`
+            await request(path, { method: 'POST', body: { reason: removeReason.value.trim(), confirmed: true } })
+            removeTarget.value = null
+            await loadRoster()
+        } catch (e) {
+            removeError.value = e.message || '移出失敗，請稍後再試。'
+        } finally {
+            removing.value = false
+        }
+    }
+
+    async function loadRoster() {
+        const [detail, list] = await Promise.all([
+            request(`/events/${route.params.id}`),
+            request(`/events/${route.params.id}/registrations`),
+        ])
+        event.value = detail
+        roster.value = list
+    }
+
     onMounted(async () => {
         try {
-            const [detail, list] = await Promise.all([
-                request(`/events/${route.params.id}`),
-                request(`/events/${route.params.id}/registrations`),
-            ])
-            event.value = detail
-            roster.value = list
+            await loadRoster()
         } catch (e) {
             error.value = e.status === 403 ? '你不是這個活動所屬單位的管理者，無法查看名單。' : e.message
         } finally {
@@ -130,4 +198,13 @@
         padding: 32px 0;
         text-align: center;
     }
+</style>
+
+<style scoped>
+.waitlist-section { margin-top: 28px; }
+.dialog-backdrop { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.55); }
+.remove-dialog { width: min(100%, 480px); }
+.remove-dialog h2 { margin-top: 0; }
+.remove-dialog textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 </style>
