@@ -27,9 +27,12 @@
                         <p class="muted">取消期限：{{ formatDateTime(event.registration_deadline) }} 前</p>
                     </div>
                     <div class="actions">
-                        <span :class="['badge', event.cancellation_request?.status === 'pending' ? 'badge-warn' : 'badge-ok']">
-                            {{ event.cancellation_request?.status === 'pending' ? '取消申請審核中' : '已報名' }}
+                        <span :class="['badge', event.my_registration_status === '未遞補' ? 'badge-muted' : (isWaitlisted(event) ? 'badge-warn' : (event.cancellation_request?.status === 'pending' ? 'badge-warn' : 'badge-ok'))]">
+                            {{ event.my_registration_status === '未遞補' ? '未遞補' : (isWaitlisted(event) ? waitlistLabel(event) : (event.cancellation_request?.status === 'pending' ? '取消申請審核中' : '已報名')) }}
                         </span>
+                        <button v-if="isWaitlisted(event)" class="btn btn-outline" :disabled="busyId === event.id" @click="cancelWaitlist(event)">
+                            {{ busyId === event.id ? '取消中…' : '取消候補' }}
+                        </button>
                         <p v-if="event.cancellation_request?.status === 'pending'" class="muted small pending-note">
                             預計自動核准：{{ formatDateTime(event.cancellation_request.auto_approve_at) }}
                         </p>
@@ -96,6 +99,31 @@
             error.value = e.message
         } finally {
             loading.value = false
+        }
+    }
+
+    function isWaitlisted(event) {
+        const status = event.my_registration_status || event.registration_status || event.status_for_user || ''
+        return status === 'waitlisted' || status === '候補中' || status === '候補' || status.startsWith('候補第 ')
+    }
+
+    function waitlistLabel(event) {
+        const position = event.waitlist_position ?? event.my_waitlist_position
+        return position ? `候補第 ${position} 位` : '候補中'
+    }
+
+    async function cancelWaitlist(event) {
+        if (!window.confirm(`確定要取消「${event.name}」的候補資格嗎？`)) return
+        busyId.value = event.id
+        message.value = null
+        try {
+            await request(`/events/${event.id}/registrations/me`, { method: 'DELETE' })
+            message.value = { ok: true, text: `已取消「${event.name}」的候補。` }
+            await load()
+        } catch (e) {
+            message.value = { ok: false, text: `取消候補失敗：${e.message}` }
+        } finally {
+            busyId.value = null
         }
     }
 

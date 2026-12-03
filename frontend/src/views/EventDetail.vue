@@ -45,6 +45,7 @@
                     <dd>{{ formatRange(event.registration_start, event.registration_deadline) }}</dd>
                     <dt>名額</dt>
                     <dd>{{ capacityText(event) }}</dd>
+                    <template v-if="event.waitlist_enabled"><dt>候補人數</dt><dd>{{ waitlistCount }} 人</dd></template>
                     <dt>報名資格</dt>
                     <dd>{{ eligibilityText }}</dd>
                 </dl>
@@ -72,7 +73,7 @@
 
             <aside class="panel action">
                 <p v-if="event.my_registration_status" class="my-status">
-                    我的報名狀態：<strong>{{ event.my_registration_status }}</strong>
+                    我的報名狀態：<strong>{{ isWaitlistedStatus(event.my_registration_status) ? (myWaitlistPosition ? `候補第 ${myWaitlistPosition} 位` : '候補中') : event.my_registration_status }}</strong>
                 </p>
                 <div v-if="cancellationActionError" class="alert alert-error" role="alert">
                     {{ cancellationActionError }}
@@ -81,9 +82,14 @@
                 <div v-if="hasPendingCancellation" class="alert alert-info" role="status">
                     取消申請審核中。若管理者尚未處理，系統將於 {{ formatDateTime(event.cancellation_request.auto_approve_at) }} 自動核准。
                 </div>
-                <button class="btn btn-large" :disabled="!action.enabled || submitting || switching" @click="onRegister">
+                <button :class="['btn', 'btn-large', action.kind]" :disabled="!action.enabled || submitting || switching" @click="onPrimaryAction">
                     {{ submitting ? '送出中…' : action.label }}
                 </button>
+                <p v-if="isWaitlistedStatus(event.my_registration_status)" class="alert alert-waitlist">
+                    {{ myWaitlistPosition ? `候補第 ${myWaitlistPosition} 位` : '候補中' }}
+                    <button class="btn btn-outline btn-small" type="button" :disabled="submitting" @click="cancelWaitlist">取消候補</button>
+                </p>
+                <p v-if="event.my_registration_status === '未遞補'" class="badge badge-muted">未遞補</p>
                 <p v-if="action.hint" class="muted hint">{{ action.hint }}</p>
                 <!-- 截止前取消報名，需二次確認 (ER-US-E02) -->
                 <template v-if="event.my_registration_status === '已報名'">
@@ -116,6 +122,16 @@
                 <div v-if="conflictState" class="alert alert-error conflict-error" role="alert">
                     <strong>{{ conflictState.code === 'WAITLIST_CONFLICT' ? '與候補中的活動時間衝突' : '與已報名的活動時間衝突' }}</strong>
                     <p class="conflict-summary">{{ conflictState.message }}</p>
+                    <div v-if="conflictState.code === 'WAITLIST_CONFLICT'" class="waitlist-conflict-choice">
+                        <p>你目前仍在原活動候補名單中，請選擇如何處理：</p>
+                        <p v-for="item in conflictState.conflicts" :key="item.event_id" class="muted">
+                            {{ item.name }}：{{ item.waitlist_position ? `目前候補第 ${item.waitlist_position} 位` : '候補順位讀取中' }}
+                        </p>
+                        <div class="conflict-choice-actions">
+                            <button class="btn" type="button" :disabled="!canSwitchConflicts || switching" @click="onSwitchRegistration">放棄候補改報名</button>
+                            <button class="btn btn-outline" type="button" @click="dismissConflict">取消這次報名</button>
+                        </div>
+                    </div>
                     <p v-if="!canSwitchConflicts && !switchBlockedByFull && hasOpenConflict" class="conflict-guide">
                         目前無法一鍵改報名，請先處理已截止的活動，或分別前往原活動取消。
                     </p>
@@ -134,7 +150,7 @@
                             </router-link>
                         </li>
                     </ul>
-                    <button v-if="canSwitchConflicts" class="btn btn-large conflict-switch-btn" type="button"
+                    <button v-if="canSwitchConflicts && conflictState.code !== 'WAITLIST_CONFLICT'" class="btn btn-large conflict-switch-btn" type="button"
                         :disabled="switching || submitting" @click="onSwitchRegistration">
                         {{ switching ? '改報名處理中…' : switchButtonLabel }}
                     </button>
@@ -176,6 +192,13 @@
     const canManage = computed(() => event.value && managedUnits.value.some((unit) => unit.id === event.value.unit_id))
     const eligibilityText = computed(() => formatEligibilityDescription(event.value))
     const eligibilityHeadline = computed(() => formatEligibilityHeadline(event.value))
+    const waitlistCount = computed(() => Number(event.value?.waitlist_count ?? event.value?.waitlisted_count ?? event.value?.waitlist?.length ?? 0))
+    const myWaitlistPosition = computed(() => event.value?.my_waitlist_position ?? event.value?.waitlist_position ?? null)
+    const waitlistAvailable = computed(() => Boolean(event.value?.waitlist_enabled) && Number(event.value?.waitlist_count || 0) < Number(event.value?.waitlist_capacity || 0))
+
+    function isWaitlistedStatus(status) {
+        return typeof status === 'string' && (status.startsWith('候補第 ') || ['候補中', '候補', 'waitlisted'].includes(status))
+    }
 
     function isConflictClosed(item) {
         return Boolean(item?.registration_closed || item?.action === 'request_cancellation')
@@ -361,11 +384,18 @@
     const action = computed(() => {
         const e = event.value
         if (e.my_registration_status === '已報名') return { enabled: false, label: '已報名' }
+        if (isWaitlistedStatus(e.my_registration_status) || e.my_registration_status === '未遞補') return { enabled: false, label: e.my_registration_status === '未遞補' ? '未遞補' : (e.my_registration_status || '候補中') }
         if (e.status === '開放中') {
             return isLoggedIn.value
-                ? { enabled: e.can_register, label: '立即報名' }
+                ? { enabled: e.can_register, label: '立即報名', kind: 'btn-register' }
                 : { enabled: true, label: '登入後報名', hint: '報名前需要先登入，登入後會回到這個頁面。' }
         }
+        if (e.status === '已額滿' && waitlistAvailable.value) {
+            return isLoggedIn.value
+                ? { enabled: Boolean(e.can_register), label: '加入候補', kind: 'btn-waitlist' }
+                : { enabled: true, label: '登入後加入候補', hint: '加入候補前需要先登入。', kind: 'btn-waitlist' }
+        }
+        if (e.status === '已額滿') return { enabled: false, label: '名額已滿' }
         const period = `報名期間：${formatRange(e.registration_start, e.registration_deadline)}`
         const reasons = {
             報名未開始: { label: '報名尚未開始', hint: period },
@@ -385,6 +415,53 @@
         }
     }
 
+    async function onPrimaryAction() {
+        if (action.value.label.includes('候補')) return joinWaitlist()
+        return onRegister()
+    }
+
+    async function joinWaitlist() {
+        if (!isLoggedIn.value) {
+            router.push({ path: '/login', query: { redirect: route.fullPath } })
+            return
+        }
+        if (submitting.value) return
+        submitting.value = true
+        message.value = null
+        try {
+            const result = await request(`/events/${route.params.id}/registrations`, { method: 'POST' })
+            message.value = { ok: true, text: result?.message || (result?.status === 'waitlisted' ? '已加入候補名單。' : '報名成功！') }
+        } catch (e) {
+            if (e.code === 'TIME_CONFLICT' || e.code === 'WAITLIST_CONFLICT') {
+                conflictState.value = { code: e.code, message: e.message, conflicts: Array.isArray(e.detail?.conflicts) ? e.detail.conflicts : [] }
+            } else message.value = { ok: false, text: `加入候補失敗：${e.message}` }
+        } finally {
+            submitting.value = false
+            await load()
+        }
+    }
+
+    async function cancelWaitlist() {
+        if (!window.confirm('確定要取消候補嗎？取消後將離開候補名單。')) return
+        submitting.value = true
+        message.value = null
+        try {
+            await request(`/events/${route.params.id}/registrations/me`, { method: 'DELETE' })
+            message.value = { ok: true, text: '已取消候補。' }
+        } catch (e) {
+            message.value = { ok: false, text: `取消候補失敗：${e.message}` }
+        } finally {
+            submitting.value = false
+            await load()
+        }
+    }
+
+    function dismissConflict() {
+        conflictState.value = null
+        switchBlockedByFull.value = false
+        message.value = { ok: true, text: '已取消這次報名，原活動候補資格不變。' }
+    }
+
     async function onRegister() {
         if (!isLoggedIn.value) {
             router.push({ path: '/login', query: { redirect: route.fullPath } })
@@ -397,7 +474,7 @@
         switchBlockedByFull.value = false
         try {
             const result = await request(`/events/${route.params.id}/registrations`, { method: 'POST' })
-            message.value = { ok: true, text: result.already_registered ? '你已經報名過這個活動。' : '報名成功！' }
+            message.value = { ok: true, text: result.already_registered ? '你已經報名過這個活動。' : (result.status === 'waitlisted' ? (result.message || `已加入候補，目前第 ${result.waitlist_position || '?'} 位。`) : '報名成功！') }
         } catch (e) {
             if (e.code === 'AUTH_REQUIRED') {
                 router.push({ path: '/login', query: { redirect: route.fullPath } })
@@ -656,4 +733,14 @@
     .conflict-switch-btn {
         margin-top: 12px;
     }
+</style>
+
+<style scoped>
+.btn-register { background: #168447; border-color: #168447; }
+.btn-register:hover:not(:disabled) { background: #116b38; }
+.btn-waitlist { background: #d97706; border-color: #d97706; }
+.btn-waitlist:hover:not(:disabled) { background: #b45309; }
+.alert-waitlist { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.waitlist-conflict-choice { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.conflict-choice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>
