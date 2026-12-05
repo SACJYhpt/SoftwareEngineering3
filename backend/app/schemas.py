@@ -4,6 +4,9 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, model_validator
 
+# SRD common rule: 1-4 undergraduate (extended study picks 4), 5-6 master's 1-2 (extended study picks 6).
+MAX_GRADE = 6
+
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
@@ -77,8 +80,8 @@ class EventCreate(BaseModel):
             raise ValueError("waitlist_capacity requires waitlist_enabled")
         if any(type(x) is not int or x <= 0 for x in self.eligibility_department_ids):
             raise ValueError("eligibility_department_ids must be positive integers")
-        if any(x <= 0 for x in self.eligibility_grades):
-            raise ValueError("eligibility_grades must be positive integers")
+        if any(not 1 <= x <= MAX_GRADE for x in self.eligibility_grades):
+            raise ValueError("eligibility_grades must be between 1 and 6")
         return self
 
 
@@ -197,7 +200,7 @@ class SignupRequest(EmailRequest, PasswordRequest):
     name: str = Field(min_length=1, max_length=100)
     identity: Literal["student", "teacher", "staff"]
     department_id: int = Field(strict=True, gt=0)
-    grade: int | None = Field(default=None, strict=True, gt=0)
+    grade: int | None = Field(default=None, strict=True, ge=1, le=MAX_GRADE)
     consent: bool
     privacy_version: int = Field(strict=True, gt=0)
 
@@ -270,7 +273,7 @@ class EventUpdate(BaseModel):
 class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     department_id: int = Field(strict=True, gt=0)
-    grade: int | None = Field(default=None, strict=True, ge=1)
+    grade: int | None = Field(default=None, strict=True, ge=1, le=MAX_GRADE)
 
 
 class IdentityUpdate(ProfileUpdate):
@@ -282,6 +285,8 @@ class RegistrationSwitch(BaseModel):
     source_event_ids: list[StrictInt] = Field(min_length=1, max_length=100)
     source_status: Literal["registered", "waitlisted"]
     confirmed: Literal[True]
+    # D11: a formal registrant must confirm again before switching into a waitlist.
+    accept_waitlist: bool = False
 
     @model_validator(mode="after")
     def positive_sources(self):

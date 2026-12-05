@@ -140,10 +140,80 @@ describe('D04 Time conflict check - EventDetail.vue', () => {
     expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(mockRequest).toHaveBeenCalledWith('/events/42/registrations/switch', {
       method: 'POST',
-      body: { source_event_ids: [12], source_status: 'registered', confirmed: true },
+      body: { source_event_ids: [12], source_status: 'registered', confirmed: true, accept_waitlist: false },
     })
     expect(wrapper.find('.conflict-error').exists()).toBe(false)
     expect(wrapper.text()).toContain('報名成功')
+    confirmSpy.mockRestore()
+  })
+
+  it('asks a second confirmation before trading a formal seat for a waitlist place (D11)', async () => {
+    const conflict = {
+      event_id: 12,
+      name: '程式競賽說明會',
+      start_time: '2030-05-10T06:00:00Z',
+      end_time: '2030-05-10T08:00:00Z',
+      status: 'registered',
+      waitlist_position: null,
+      registration_closed: false,
+      action: 'switch',
+      action_path: '/events/12/registrations/me',
+    }
+    const conflictError = new ApiError(409, 'TIME_CONFLICT', '撞期', {}, { conflicts: [conflict] })
+    const needConfirm = new ApiError(409, 'SWITCH_WAITLIST_CONFIRMATION_REQUIRED', '新活動已額滿', {}, { waitlist_position: 3 })
+
+    mockRequest
+      .mockResolvedValueOnce(makeEvent())
+      .mockRejectedValueOnce(conflictError)
+      .mockResolvedValueOnce(makeEvent())
+      .mockRejectedValueOnce(needConfirm)
+      .mockResolvedValueOnce(makeEvent())
+      .mockResolvedValueOnce({ message: '已加入候補，目前第 3 位', status: 'waitlisted' })
+      .mockResolvedValueOnce(makeEvent())
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const wrapper = mountDetail()
+    await flushPromises()
+    await wrapper.get('.action button.btn-large').trigger('click')
+    await flushPromises()
+    await wrapper.get('.conflict-switch-btn').trigger('click')
+    for (let i = 0; i < 5; i += 1) await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(2)
+    expect(confirmSpy.mock.calls[1][0]).toContain('放棄「程式競賽說明會」的正式名額')
+    expect(confirmSpy.mock.calls[1][0]).toContain('候補第 3 位')
+    expect(mockRequest).toHaveBeenCalledWith('/events/42/registrations/switch', {
+      method: 'POST',
+      body: { source_event_ids: [12], source_status: 'registered', confirmed: true, accept_waitlist: true },
+    })
+    expect(wrapper.text()).toContain('已加入候補，目前第 3 位')
+    confirmSpy.mockRestore()
+  })
+
+  it('keeps the original registration when the waitlist confirmation is declined (D11)', async () => {
+    const conflict = {
+      event_id: 12, name: '程式競賽說明會', start_time: '2030-05-10T06:00:00Z', end_time: '2030-05-10T08:00:00Z',
+      status: 'registered', waitlist_position: null, registration_closed: false, action: 'switch',
+      action_path: '/events/12/registrations/me',
+    }
+    mockRequest
+      .mockResolvedValueOnce(makeEvent())
+      .mockRejectedValueOnce(new ApiError(409, 'TIME_CONFLICT', '撞期', {}, { conflicts: [conflict] }))
+      .mockResolvedValueOnce(makeEvent())
+      .mockRejectedValueOnce(new ApiError(409, 'SWITCH_WAITLIST_CONFIRMATION_REQUIRED', '新活動已額滿', {}, { waitlist_position: 1 }))
+      .mockResolvedValueOnce(makeEvent())
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(true).mockReturnValueOnce(false)
+    const wrapper = mountDetail()
+    await flushPromises()
+    await wrapper.get('.action button.btn-large').trigger('click')
+    await flushPromises()
+    await wrapper.get('.conflict-switch-btn').trigger('click')
+    for (let i = 0; i < 5; i += 1) await flushPromises()
+
+    const switchCalls = mockRequest.mock.calls.filter(([url]) => url.endsWith('/registrations/switch'))
+    expect(switchCalls).toHaveLength(1)
+    expect(wrapper.text()).toContain('原活動的報名已保留')
     confirmSpy.mockRestore()
   })
 
