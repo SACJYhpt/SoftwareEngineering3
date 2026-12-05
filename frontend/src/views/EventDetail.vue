@@ -128,7 +128,9 @@
                             {{ item.name }}：{{ item.waitlist_position ? `目前候補第 ${item.waitlist_position} 位` : '候補順位讀取中' }}
                         </p>
                         <div class="conflict-choice-actions">
-                            <button class="btn" type="button" :disabled="!canSwitchConflicts || switching" @click="onSwitchRegistration">放棄候補改報名</button>
+                            <button class="btn conflict-switch-btn" type="button" :disabled="!canSwitchConflicts || switching || submitting" @click="onSwitchRegistration">
+                                {{ switching ? '改報名處理中…' : '放棄原活動候補並改報名' }}
+                            </button>
                             <button class="btn btn-outline" type="button" @click="dismissConflict">取消這次報名</button>
                         </div>
                     </div>
