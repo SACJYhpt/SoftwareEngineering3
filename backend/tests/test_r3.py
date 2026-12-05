@@ -280,6 +280,13 @@ def test_d08_remove_permission_reason_notice_and_promotion(client,application,no
     assert result.status_code==200
     assert client.get(f"/events/{e}",headers=auth(application,2)).json()["my_registration_status"]=="已報名"
     assert any("已被移出名單" in m.subject and "資格不符" in m.body for m in mails(application))
+    assert result.json()["status"]=="removed"
+    detail=client.get(f"/events/{e}",headers=auth(application,1)).json()
+    assert detail["my_registration_status"]=="已移出" and detail["can_register"] is False
+    again=join(client,application,e)
+    assert again.status_code==409 and again.json()["detail"]["code"]=="REGISTRATION_REMOVED"
+    listed={x["id"]:x for x in client.get("/events",headers=auth(application,1)).json()}
+    assert listed[e]["my_registration_status"]=="已移出"
 
 
 def test_e06_deadline_expiration_is_idempotent_and_cancelled_waiter_excluded(client,application,now,setup):
@@ -537,6 +544,22 @@ def test_grade_range_is_one_to_six(client,application,now,setup):
     assert client.patch("/me/profile",json={"department_id":1,"grade":6},headers=auth(application,1)).status_code==200
     assert client.patch("/me/profile",json={"department_id":1,"grade":7},headers=auth(application,1)).status_code==422
     assert client.post("/events",json=payload(now,eligibility_grades=[7]),headers=auth(application,3)).status_code==422
+
+
+def test_scheduler_settles_each_event_once_and_then_skips_it(client,application,now,setup):
+    e=setup(capacity=2,waitlist_enabled=True,waitlist_capacity=2)
+    join(client,application,e,1);join(client,application,e,2)
+    now["now"]+=timedelta(days=3)
+    path=f"/events/{e}/registrations/1/check-in"
+    assert client.post(path,headers=auth(application,5)).status_code==200
+    now["now"]+=timedelta(hours=2)
+    assert jobs(application)["absences"]==1
+    with application.state.sessions() as db:
+        event=db.get(Event,e)
+        assert event.deadline_settled_at is not None and event.attendance_settled_at is not None
+    with application.state.sessions.begin() as db:
+        db.get(Registration,2).attendance_status="unrecorded"
+    assert jobs(application)["absences"]==0
 
 
 def test_g04_waiters_and_foreign_registration_cannot_check_in(client,application,now,setup):

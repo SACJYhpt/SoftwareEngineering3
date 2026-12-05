@@ -386,6 +386,8 @@
     const action = computed(() => {
         const e = event.value
         if (e.my_registration_status === '已報名') return { enabled: false, label: '已報名' }
+        // ER-US-D08: a removed registrant cannot register for the same event again.
+        if (e.my_registration_status === '已移出') return { enabled: false, label: '已移出', hint: '你已被活動管理者移出名單，無法再次報名此活動。' }
         if (isWaitlistedStatus(e.my_registration_status) || e.my_registration_status === '未遞補') return { enabled: false, label: e.my_registration_status === '未遞補' ? '未遞補' : (e.my_registration_status || '候補中') }
         if (e.status === '開放中') {
             return isLoggedIn.value

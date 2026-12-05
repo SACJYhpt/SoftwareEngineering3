@@ -17,6 +17,9 @@ from .models import (AuditLog, CancellationRequest, Event, OutgoingEmail,
                      Registration, RegistrationWorkflowLock, Unit, UnitManager, User)
 
 ACTIVE = ("registered", "waitlisted")
+# SRD registration lifecycle labels; "removed" (D08) is final for that event.
+STATUS_LABELS = {"registered": "已報名", "waitlisted": "候補中", "cancelled": "已取消",
+                 "not_promoted": "未遞補", "removed": "已移出"}
 
 
 def workflow_lock(db):
@@ -167,6 +170,8 @@ def register_in_transaction(db, event, user, *, formal_only=False, waitlist_conf
     existing = s.find_registration(db, event.id, user.id, False)
     if existing is not None and existing.status in ACTIVE:
         return result_view(db, existing, event, True)
+    if existing is not None and existing.status == "removed":
+        s.fail(409, "REGISTRATION_REMOVED", "你已被活動管理者移出名單，無法再次報名此活動")
     now = s.utc_now()
     if now >= event.starts_at:
         s.fail(409, "EVENT_STARTED", "活動已開始")
@@ -256,8 +261,8 @@ def can_direct_cancel(db, event, record, now):
     return direct_cancel_deadline(db, event, record, now) is not None
 
 
-def cancel_record(db, event, record, reason, allow_promotion=True, notice="已取消報名"):
-    record.status, record.cancelled_at, record.cancellation_reason = "cancelled", s.utc_now(), reason
+def cancel_record(db, event, record, reason, allow_promotion=True, notice="已取消報名", status="cancelled"):
+    record.status, record.cancelled_at, record.cancellation_reason = status, s.utc_now(), reason
     record.attendance_status, record.checked_in_at = "unrecorded", None
     item = pending_request(db, record)
     if item:
@@ -413,10 +418,10 @@ def remove_registrant(db, event_id, registration_id, user_id, reason):
     record = db.get(Registration, registration_id)
     if record is None or record.event_id != event_id or record.status not in ACTIVE:
         s.fail(404, "REGISTRATION_NOT_FOUND", "找不到該活動的有效報名")
-    cancel_record(db, event, record, "管理者移出："+reason, True, notice="已被移出名單")
+    cancel_record(db, event, record, "管理者移出："+reason, True, notice="已被移出名單", status="removed")
     audit(db, user_id, "registration.remove", record.id, event_id=event.id, reason=reason)
     db.commit()
-    return dict(registration_id=record.id, status="cancelled", registration_count=s.count_registrations(db,event_id))
+    return dict(registration_id=record.id, status="removed", registration_count=s.count_registrations(db,event_id))
 
 
 def refresh_check_in_used(db, event):
@@ -497,7 +502,7 @@ def registration_context(db, event, user, activity_status):
     n = position(db, record) if record else None
     request = pending_request(db,record) if record else None
     data["my_registration_status"] = ("取消申請審核中" if request else f"候補第 {n} 位" if n else
-        {"registered":"已報名", "cancelled":"已取消", "not_promoted":"未遞補"}.get(record.status,"未報名") if record else "未報名")
+        STATUS_LABELS.get(record.status,"未報名") if record else "未報名")
     data["waitlist_position"] = n
     if request:
         data["cancellation_request"] = request_view(request)
@@ -507,7 +512,7 @@ def registration_context(db, event, user, activity_status):
     data["can_cancel_registration"] = deadline is not None
     data["can_request_cancellation"] = bool(record and record.status == "registered" and request is None
         and not event.is_cancelled and event.registration_closes_at <= now < event.starts_at)
-    data["can_register"] = bool(user.is_active and (record is None or record.status not in ACTIVE) and
+    data["can_register"] = bool(user.is_active and (record is None or record.status not in (*ACTIVE, "removed")) and
         (activity_status == "開放中" or (activity_status == "已額滿" and event.waitlist_enabled and len(waiting)<event.waitlist_capacity)))
     return data
 
@@ -582,8 +587,16 @@ def process_scheduled(sessions,settings):
         try:
             workflow_lock(db)
             now=s.utc_now()
-            events=db.scalars(select(Event).where(Event.is_cancelled.is_(False),
-                or_(Event.registration_closes_at<=now,Event.starts_at<=now+timedelta(hours=24))).order_by(Event.id)).all()
+            # Only events with pending work: an unsettled deadline or attendance, or the
+            # window before start (cancellation requests, reminders). Settled events drop out.
+            events=db.scalars(select(Event).where(Event.is_cancelled.is_(False), or_(
+                (Event.registration_closes_at<=now)&Event.deadline_settled_at.is_(None),
+                (Event.ends_at<=now)&Event.attendance_settled_at.is_(None),
+                (Event.starts_at>now)&or_(Event.registration_closes_at<=now,Event.starts_at<=now+timedelta(hours=24)),
+                # Pending requests must still auto-approve if the worker runs late.
+                Event.id.in_(select(Registration.event_id).join(CancellationRequest,
+                    CancellationRequest.registration_id==Registration.id).where(CancellationRequest.status=="pending")),
+            )).order_by(Event.id)).all()
             for event in events:
                 refresh_request_deadlines(db,event)
                 requests=db.scalars(select(CancellationRequest).join(Registration,Registration.id==CancellationRequest.registration_id)
@@ -595,17 +608,20 @@ def process_scheduled(sessions,settings):
                           and now>=item.auto_approve_at-timedelta(hours=24)):
                         managers_notify(db,event,f"取消申請即將自動核准：{event.name}",f"申請編號：{item.id}；未處理將於 {s.change_display(item.auto_approve_at)} 自動核准。")
                         item.reminder_sent_at=now; totals["request_alerts"]+=1
-                if now>=event.registration_closes_at:
+                if now>=event.registration_closes_at and event.deadline_settled_at is None:
                     for record in waitlist(db,event.id):
                         record.status="not_promoted"
                         notify_registration(db,event,record,"未獲遞補","報名已截止，之後不再遞補。",
                             key=f"not-promoted:{record.id}:{record.revision}")
                         totals["not_promoted"]+=1
-                if event.check_in_used and now>=event.ends_at:
-                    records=db.scalars(select(Registration).where(Registration.event_id==event.id,
-                        Registration.status=="registered",Registration.attendance_status=="unrecorded")).all()
-                    for record in records:
-                        record.attendance_status="absent";totals["absences"]+=1
+                    event.deadline_settled_at=now
+                if now>=event.ends_at and event.attendance_settled_at is None:
+                    if event.check_in_used:
+                        records=db.scalars(select(Registration).where(Registration.event_id==event.id,
+                            Registration.status=="registered",Registration.attendance_status=="unrecorded")).all()
+                        for record in records:
+                            record.attendance_status="absent";totals["absences"]+=1
+                    event.attendance_settled_at=now
                 due=event.starts_at-timedelta(hours=24)
                 if due<=now<event.starts_at:
                     records=db.scalars(select(Registration).where(Registration.event_id==event.id,

@@ -213,6 +213,7 @@ def keyword_conditions(keyword):
 
 def list_events(db, user, keyword=None, event_type=None, date_from=None, date_to=None, limit=30, offset=0):
     """One page of matching upcoming events and the total match count (NFR-01-02)."""
+    from . import r3
     now = utc_now()
     query = select(Event).where(Event.is_public.is_(True), Event.is_cancelled.is_(False), Event.starts_at > now)
     if keyword:
@@ -238,7 +239,7 @@ def list_events(db, user, keyword=None, event_type=None, date_from=None, date_to
                               .where(Registration.user_id == user.id, Registration.event_id.in_(ids))).all())
     units = {unit.id: unit for unit in db.scalars(select(Unit).where(Unit.id.in_({e.unit_id for e in events})))}
     return [event_view(db, event, user, counts.get(event.id, 0), mine.get(event.id) == "registered", units[event.unit_id],
-                       ("已報名" if mine.get(event.id) == "registered" else "已取消" if event.id in mine else "未報名") if user else None, now)
+                       r3.STATUS_LABELS.get(mine.get(event.id), "未報名") if user else None, now)
             for event in events], total
 
 
