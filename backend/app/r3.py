@@ -157,7 +157,7 @@ def result_view(db, record, event, existing=False):
     return result
 
 
-def register_in_transaction(db, event, user, *, formal_only=False):
+def register_in_transaction(db, event, user, *, formal_only=False, waitlist_confirmation=False):
     if not event.is_public:
         s.fail(404, "EVENT_NOT_FOUND", "找不到活動")
     if user is None or not user.is_active:
@@ -180,6 +180,11 @@ def register_in_transaction(db, event, user, *, formal_only=False):
         s.fail(409, "EVENT_FULL", "名額已滿")
     if full and len(waitlist(db, event.id)) >= event.waitlist_capacity:
         s.fail(409, "WAITLIST_FULL", "名額與候補皆已額滿")
+    if full and waitlist_confirmation:
+        # D11: giving up a formal seat for a waitlist place needs an explicit second confirmation.
+        raise HTTPException(409, dict(code="SWITCH_WAITLIST_CONFIRMATION_REQUIRED",
+            message="新活動已額滿，改報名將放棄原活動的正式名額並改為候補，且不保證遞補",
+            waitlist_position=len(waitlist(db, event.id)) + 1))
     record = existing or Registration(event_id=event.id, user_id=user.id, registered_at=now)
     if existing:
         record.revision += 1
@@ -259,6 +264,8 @@ def cancel_record(db, event, record, reason, allow_promotion=True, notice="已�
         item.status, item.active_registration_id, item.processed_at = "approved", None, s.utc_now()
         notify_request_result(db, event, record, item)
     db.flush()
+    if s.utc_now() < event.ends_at:
+        refresh_check_in_used(db, event)
     notify_registration(db, event, record, notice, reason)
     if allow_promotion:
         promote(db, event)
@@ -309,7 +316,8 @@ def switch_registration(sessions, event_id, user_id, payload):
                 # Temporarily release inside this transaction; any failure rolls it back.
                 record.status = "cancelled"
             db.flush()
-            result = register_in_transaction(db, target, db.get(User, user_id), formal_only=payload.source_status == "registered")
+            result = register_in_transaction(db, target, db.get(User, user_id),
+                waitlist_confirmation=payload.source_status == "registered" and not payload.accept_waitlist)
             for event, record in originals:
                 cancel_record(db, event, record, "確認改報名", True)
             db.commit()
@@ -411,6 +419,18 @@ def remove_registrant(db, event_id, registration_id, user_id, reason):
     return dict(registration_id=record.id, status="cancelled", registration_count=s.count_registrations(db,event_id))
 
 
+def refresh_check_in_used(db, event):
+    """SRD common rule: check-in counts as used only while a formal registrant is currently checked in.
+
+    Only same-day check-in, undo and removals before the end change it; post-event
+    corrections (H01) never do, so they cannot turn every unrecorded record absent.
+    """
+    db.flush()
+    event.check_in_used = bool(db.scalar(select(func.count()).select_from(Registration).where(
+        Registration.event_id == event.id, Registration.status == "registered",
+        Registration.attendance_status == "present")))
+
+
 def attendance_counts(db, event):
     count = s.count_registrations(db, event.id)
     checked = db.scalar(select(func.count()).select_from(Registration).where(Registration.event_id == event.id,
@@ -432,15 +452,14 @@ def set_attendance(db, event_id, registration_id, user_id, action):
         if s.as_utc(now).astimezone(taiwan).date() != s.as_utc(event.starts_at).astimezone(taiwan).date() or now >= event.ends_at:
             s.fail(409, "CHECK_IN_UNAVAILABLE", "僅能在活動當天且結束前報到或撤銷")
         if action == "check_in":
-            event.check_in_used = True
             if record.attendance_status != "present":
                 record.attendance_status, record.checked_in_at = "present", now
         else:
             record.attendance_status, record.checked_in_at = "unrecorded", None
+        refresh_check_in_used(db, event)
     else:
         if not event.ends_at <= now < event.ends_at+timedelta(days=7):
             s.fail(409, "ATTENDANCE_CORRECTION_CLOSED", "僅可於活動結束後 7 天內修正")
-        event.check_in_used = True
         record.attendance_status = action
         record.checked_in_at = now if action == "present" else None
     db.flush()

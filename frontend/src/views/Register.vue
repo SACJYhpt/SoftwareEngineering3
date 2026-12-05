@@ -45,6 +45,7 @@
                     <option disabled value="">請選擇</option>
                     <option v-for="grade in GRADES" :key="grade.value" :value="grade.value">{{ grade.label }}</option>
                 </select>
+                <span class="hint">延修生請選大學部 4 年級或研究所 2 年級。</span>
                 <span v-if="errors.grade" class="error">{{ errors.grade }}</span>
             </div>
             <div :class="['field', { invalid: errors.password }]">

@@ -220,8 +220,9 @@ def list_events(db, user, keyword=None, event_type=None, date_from=None, date_to
     if event_type:
         query = query.where(Event.category == event_type)
     taiwan = timezone(timedelta(hours=8))
+    # B05: an event matches when its period overlaps the selected Taiwan-date range.
     if date_from and date_from != datetime.min.date():
-        query = query.where(Event.starts_at >= datetime.combine(date_from, datetime.min.time(), taiwan).astimezone(timezone.utc).replace(tzinfo=None))
+        query = query.where(Event.ends_at > datetime.combine(date_from, datetime.min.time(), taiwan).astimezone(timezone.utc).replace(tzinfo=None))
     if date_to:
         query = query.where(Event.starts_at < datetime.combine(date_to + timedelta(days=1), datetime.min.time(), taiwan).astimezone(timezone.utc).replace(tzinfo=None))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
@@ -552,6 +553,10 @@ def edit_event(db, event_id, user_id, payload):
         if any(any(rule in item["msg"] for rule in time_rules) for item in error.errors()):
             fail(422, "EVENT_TIME_INVALID", "活動時間順序不正確")
         fail(422, "EVENT_FIELD_INVALID", "欄位格式不正確：" + "、".join(str(item["loc"][-1]) if item["loc"] else "候補或資格設定" for item in error.errors()))
+    new_deadline = checked.registration_deadline.astimezone(timezone.utc).replace(tzinfo=None)
+    if utc_now() >= event.registration_closes_at and new_deadline > event.registration_closes_at:
+        # F01: reopening a closed roster would skip waitlist restoration (left to ER-US-F06).
+        fail(409, "REGISTRATION_DEADLINE_LOCKED", "報名已截止，不可延後報名截止時間")
     if "start_time" in changes and checked.start_time.astimezone(timezone.utc).replace(tzinfo=None) != event.starts_at:
         if checked.start_time.astimezone(timezone.utc).replace(tzinfo=None) < utc_now():
             fail(422, "EVENT_START_IN_PAST", "活動開始時間不得早於現在")
