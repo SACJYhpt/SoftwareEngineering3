@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 
 from . import services
 from . import r3
@@ -16,7 +16,8 @@ from .schemas import (AttendanceUpdate, CancellationActionRequest, CancellationR
                       IdentityUpdate, ProfileUpdate, RegistrationSwitch)
 from .config import Settings
 from .database import Base, build_database, schema_is_current
-from .models import BackupRecord, EmailAttempt, Event, EventType, OutgoingEmail, RevokedToken, Unit, User
+from .models import (BackupRecord, EmailAttempt, Event, EventType, OutgoingEmail, RevokedToken, Unit, User,
+                     install_audit_guards)
 from .schemas import (AcknowledgeRequest, CancelEventRequest, DocumentRequest, EmailRequest, EventTypeRequest,
                       EventUpdate, ResetPasswordRequest, SignupRequest, TokenRequest, UnitRequest)
 from .schemas import (CancellationResponse, EventCreate, EventResponse, EventSummary, EventTypeResponse, LoginRequest,
@@ -77,6 +78,10 @@ def create_app(settings=None):
             raise RuntimeError("資料庫結構仍為舊版；請改用全新的 R3 測試資料庫，或由資料庫負責人更新結構。未自動修改原資料。")
         if settings.app_env == "development":
             Base.metadata.create_all(engine)
+        if engine.dialect.name == "sqlite" and inspect(engine).has_table("audit_logs"):
+            # Older SQLite files created before the triggers existed get them added (no data change).
+            with engine.begin() as connection:
+                install_audit_guards(connection)
         yield
         engine.dispose()
 

@@ -286,3 +286,26 @@ from sqlalchemy import event as sqlalchemy_event
 @sqlalchemy_event.listens_for(AuditLog, "before_delete")
 def reject_audit_change(mapper, connection, target):
     raise ValueError("Audit records are append-only")
+
+
+# J01 database layer: raw SQL (not only the ORM) cannot change audit rows.
+# SQLite gets triggers automatically; MySQL uses docs/mysql-audit-guard.sql,
+# run once by the database owner, because the app account must not hold
+# TRIGGER/GRANT rights itself.
+SQLITE_AUDIT_GUARDS = (
+    "CREATE TRIGGER IF NOT EXISTS audit_logs_no_update BEFORE UPDATE ON audit_logs "
+    "BEGIN SELECT RAISE(ABORT, 'Audit records are append-only'); END",
+    "CREATE TRIGGER IF NOT EXISTS audit_logs_no_delete BEFORE DELETE ON audit_logs "
+    "BEGIN SELECT RAISE(ABORT, 'Audit records are append-only'); END",
+)
+
+
+def install_audit_guards(connection):
+    if connection.dialect.name == "sqlite":
+        for statement in SQLITE_AUDIT_GUARDS:
+            connection.exec_driver_sql(statement)
+
+
+@sqlalchemy_event.listens_for(AuditLog.__table__, "after_create")
+def guard_new_audit_table(table, connection, **kwargs):
+    install_audit_guards(connection)
