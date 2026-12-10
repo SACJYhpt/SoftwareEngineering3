@@ -122,13 +122,16 @@ class Event(Base):
     eligibility_grades: Mapped[list] = mapped_column(JSON, default=list)
     check_in_used: Mapped[bool] = mapped_column(default=False, server_default=text("0"))
     notification_revision: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    # Scheduler idempotency: each settlement runs once, so finished events are never rescanned.
+    deadline_settled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    attendance_settled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Registration(Base):
     __tablename__ = "registrations"
     __table_args__ = (
         UniqueConstraint("user_id", "event_id", name="uq_registration_user_event"),
-        CheckConstraint("status IN ('registered', 'cancelled', 'waitlisted', 'not_promoted')", name="ck_registration_status"),
+        CheckConstraint("status IN ('registered', 'cancelled', 'waitlisted', 'not_promoted', 'removed')", name="ck_registration_status"),
         CheckConstraint("status != 'waitlisted' OR waitlisted_at IS NOT NULL", name="ck_waitlist_timestamp"),
         CheckConstraint("attendance_status IN ('unrecorded', 'present', 'absent', 'leave')",
                         name="ck_registration_attendance"),

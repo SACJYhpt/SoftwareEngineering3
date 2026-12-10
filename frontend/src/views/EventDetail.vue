@@ -128,7 +128,9 @@
                             {{ item.name }}：{{ item.waitlist_position ? `目前候補第 ${item.waitlist_position} 位` : '候補順位讀取中' }}
                         </p>
                         <div class="conflict-choice-actions">
-                            <button class="btn" type="button" :disabled="!canSwitchConflicts || switching" @click="onSwitchRegistration">放棄候補改報名</button>
+                            <button class="btn conflict-switch-btn" type="button" :disabled="!canSwitchConflicts || switching || submitting" @click="onSwitchRegistration">
+                                {{ switching ? '改報名處理中…' : '放棄原活動候補並改報名' }}
+                            </button>
                             <button class="btn btn-outline" type="button" @click="dismissConflict">取消這次報名</button>
                         </div>
                     </div>
@@ -384,6 +386,8 @@
     const action = computed(() => {
         const e = event.value
         if (e.my_registration_status === '已報名') return { enabled: false, label: '已報名' }
+        // ER-US-D08: a removed registrant cannot register for the same event again.
+        if (e.my_registration_status === '已移出') return { enabled: false, label: '已移出', hint: '你已被活動管理者移出名單，無法再次報名此活動。' }
         if (isWaitlistedStatus(e.my_registration_status) || e.my_registration_status === '未遞補') return { enabled: false, label: e.my_registration_status === '未遞補' ? '未遞補' : (e.my_registration_status || '候補中') }
         if (e.status === '開放中') {
             return isLoggedIn.value
@@ -499,14 +503,18 @@
         }
     }
 
-    async function onSwitchRegistration() {
+    // acceptWaitlist is true only for the D11 second confirmation (giving up a formal seat for a waitlist place).
+    async function onSwitchRegistration(acceptWaitlist = false) {
+        acceptWaitlist = acceptWaitlist === true
         if (!canSwitchConflicts.value || switching.value) return
         const conflicts = conflictState.value.conflicts
         const names = conflicts.map((item) => `「${item.name}」`).join('、')
+        const targetName = event.value?.name || '此活動'
         const actionLabel = switchSourceStatus.value === 'waitlisted' ? '放棄候補' : '取消原報名'
-        if (!window.confirm(`確定要${actionLabel}${names}，並改報名「${event.value?.name || '此活動'}」嗎？若新活動無法報名，原活動將保留。`)) {
+        if (!acceptWaitlist && !window.confirm(`確定要${actionLabel}${names}，並改報名「${targetName}」嗎？若新活動無法報名，原活動將保留。`)) {
             return
         }
+        let waitlistConfirmation = null
         switching.value = true
         message.value = null
         eligibilityError.value = null
@@ -517,6 +525,7 @@
                     source_event_ids: conflicts.map((item) => Number(item.event_id)),
                     source_status: switchSourceStatus.value,
                     confirmed: true,
+                    accept_waitlist: acceptWaitlist,
                 },
             })
             conflictState.value = null
@@ -532,7 +541,10 @@
                 setEligibilityError(e)
                 return
             }
-            if (e.code === 'EVENT_FULL' || e.code === 'WAITLIST_FULL') {
+            if (e.code === 'SWITCH_WAITLIST_CONFIRMATION_REQUIRED') {
+                // No return here: a return would skip the second confirmation after `finally`.
+                waitlistConfirmation = { position: e.detail?.waitlist_position ?? null, names, targetName }
+            } else if (e.code === 'EVENT_FULL' || e.code === 'WAITLIST_FULL') {
                 switchBlockedByFull.value = true
                 message.value = { ok: false, text: `改報名失敗：${e.message}。原活動的報名／候補已保留，未做任何變更。` }
                 return
@@ -547,11 +559,21 @@
                 }
                 message.value = { ok: false, text: `改報名失敗：${e.message}。原活動的報名／候補已保留，未做任何變更。` }
                 return
+            } else {
+                message.value = { ok: false, text: `改報名失敗：${e.message}` }
             }
-            message.value = { ok: false, text: `改報名失敗：${e.message}` }
         } finally {
             switching.value = false
             await load()
+        }
+        if (waitlistConfirmation) {
+            const { position, names: sources, targetName: target } = waitlistConfirmation
+            const rank = position ? `候補第 ${position} 位` : '候補'
+            if (window.confirm(`「${target}」已額滿。繼續改報名將放棄${sources}的正式名額，改為「${target}」的${rank}，且不保證能遞補。確定要繼續嗎？`)) {
+                await onSwitchRegistration(true)
+            } else {
+                message.value = { ok: false, text: '已取消改報名，原活動的報名已保留，未做任何變更。' }
+            }
         }
     }
 

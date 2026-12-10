@@ -237,6 +237,24 @@ def test_d11_e07_failed_switch_preserves_original_and_emails(client,application,
     assert len(mails(application))==count
 
 
+def test_d11_formal_switch_into_waitlist_needs_second_confirmation(client,application,now,setup):
+    source=setup(waitlist_enabled=True,waitlist_capacity=2)
+    original=join(client,application,source,1).json();join(client,application,source,2)
+    target=setup(unit_id=2,waitlist_enabled=True,waitlist_capacity=2)
+    join(client,application,target,3)
+    body={"source_event_ids":[source],"source_status":"registered","confirmed":True}
+    first=client.post(f"/events/{target}/registrations/switch",headers=auth(application,1),json=body)
+    assert first.status_code==409 and first.json()["detail"]["code"]=="SWITCH_WAITLIST_CONFIRMATION_REQUIRED"
+    assert first.json()["detail"]["waitlist_position"]==1
+    with application.state.sessions() as db:
+        assert db.get(Registration,original["registration_id"]).status=="registered"
+    second=client.post(f"/events/{target}/registrations/switch",headers=auth(application,1),json={**body,"accept_waitlist":True})
+    assert second.status_code==200,second.text
+    assert second.json()["status"]=="waitlisted" and second.json()["waitlist_position"]==1
+    assert client.get(f"/events/{source}",headers=auth(application,1)).json()["my_registration_status"]=="已取消"
+    assert client.get(f"/events/{source}",headers=auth(application,2)).json()["my_registration_status"]=="已報名"
+
+
 def test_e07_waitlist_conflict_has_rank_and_stale_promotion_cannot_cancel_formal(client,application,now,setup):
     source=setup(waitlist_enabled=True,waitlist_capacity=3)
     join(client,application,source,2);join(client,application,source,1)
@@ -262,6 +280,13 @@ def test_d08_remove_permission_reason_notice_and_promotion(client,application,no
     assert result.status_code==200
     assert client.get(f"/events/{e}",headers=auth(application,2)).json()["my_registration_status"]=="已報名"
     assert any("已被移出名單" in m.subject and "資格不符" in m.body for m in mails(application))
+    assert result.json()["status"]=="removed"
+    detail=client.get(f"/events/{e}",headers=auth(application,1)).json()
+    assert detail["my_registration_status"]=="已移出" and detail["can_register"] is False
+    again=join(client,application,e)
+    assert again.status_code==409 and again.json()["detail"]["code"]=="REGISTRATION_REMOVED"
+    listed={x["id"]:x for x in client.get("/events",headers=auth(application,1)).json()}
+    assert listed[e]["my_registration_status"]=="已移出"
 
 
 def test_e06_deadline_expiration_is_idempotent_and_cancelled_waiter_excluded(client,application,now,setup):
@@ -472,6 +497,69 @@ def test_g04_g05_g06_check_in_selection_counts_undo_and_h01_correction(client,ap
     assert client.patch(url,json={"status":"absent"},headers=auth(application,3)).status_code==409
     history=client.get("/me/events/history",headers=auth(application,2)).json()
     assert history[0]["attendance_status"]=="出席"
+
+
+def test_check_in_used_ignores_undone_check_in_and_later_corrections(client,application,now,setup):
+    t=now["now"]
+    undone=setup(capacity=3)
+    corrected=setup(capacity=3,starts_at=t+timedelta(days=3,hours=3),ends_at=t+timedelta(days=3,hours=5))
+    records={e:[join(client,application,e,uid).json() for uid in (1,2)] for e in (undone,corrected)}
+    now["now"]+=timedelta(days=3)
+    path=f"/events/{undone}/registrations/{records[undone][0]['registration_id']}/check-in"
+    assert client.post(path,headers=auth(application,5)).status_code==200
+    assert client.delete(path,headers=auth(application,5)).json()["check_in_used"] is False
+    now["now"]+=timedelta(hours=2)
+    assert jobs(application)["absences"]==0
+    now["now"]+=timedelta(hours=4)
+    url=f"/events/{corrected}/registrations/{records[corrected][0]['registration_id']}/attendance"
+    assert client.patch(url,json={"status":"present"},headers=auth(application,5)).status_code==200
+    assert jobs(application)["absences"]==0
+    with application.state.sessions() as db:
+        statuses={r.attendance_status for r in db.scalars(select(Registration))}
+    assert statuses=={"unrecorded","present"}
+
+
+def test_b05_date_filter_matches_overlapping_multi_day_event(client,application,now,setup):
+    t=now["now"]
+    camp=setup(name="兩天營隊",starts_at=t+timedelta(days=2),ends_at=t+timedelta(days=4),
+        registration_closes_at=t+timedelta(days=1))
+    later=setup(name="之後講座",starts_at=t+timedelta(days=6),ends_at=t+timedelta(days=6,hours=2))
+    ids=[e["id"] for e in client.get("/events",params={"date_from":"2030-01-13","date_to":"2030-01-13"}).json()]
+    assert camp in ids and later not in ids
+
+
+def test_f01_deadline_cannot_be_extended_after_registration_closes(client,application,now,setup):
+    e=setup()
+    t=now["now"].replace(tzinfo=timezone.utc)
+    earlier=client.patch(f"/events/{e}",json={"registration_deadline":(t+timedelta(days=2,hours=12)).isoformat()},headers=auth(application,3))
+    assert earlier.status_code==200,earlier.text
+    now["now"]+=timedelta(days=2,hours=13)
+    late=client.patch(f"/events/{e}",json={"registration_deadline":(t+timedelta(days=2,hours=20)).isoformat()},headers=auth(application,3))
+    assert late.status_code==409 and late.json()["detail"]["code"]=="REGISTRATION_DEADLINE_LOCKED"
+    notes=client.patch(f"/events/{e}",json={"notes":"請準時"},headers=auth(application,3))
+    assert notes.status_code==200,notes.text
+
+
+def test_grade_range_is_one_to_six(client,application,now,setup):
+    assert client.patch("/me/profile",json={"department_id":1,"grade":6},headers=auth(application,1)).status_code==200
+    assert client.patch("/me/profile",json={"department_id":1,"grade":7},headers=auth(application,1)).status_code==422
+    assert client.post("/events",json=payload(now,eligibility_grades=[7]),headers=auth(application,3)).status_code==422
+
+
+def test_scheduler_settles_each_event_once_and_then_skips_it(client,application,now,setup):
+    e=setup(capacity=2,waitlist_enabled=True,waitlist_capacity=2)
+    join(client,application,e,1);join(client,application,e,2)
+    now["now"]+=timedelta(days=3)
+    path=f"/events/{e}/registrations/1/check-in"
+    assert client.post(path,headers=auth(application,5)).status_code==200
+    now["now"]+=timedelta(hours=2)
+    assert jobs(application)["absences"]==1
+    with application.state.sessions() as db:
+        event=db.get(Event,e)
+        assert event.deadline_settled_at is not None and event.attendance_settled_at is not None
+    with application.state.sessions.begin() as db:
+        db.get(Registration,2).attendance_status="unrecorded"
+    assert jobs(application)["absences"]==0
 
 
 def test_g04_waiters_and_foreign_registration_cannot_check_in(client,application,now,setup):
