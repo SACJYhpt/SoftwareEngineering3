@@ -8,10 +8,15 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, select
 
 from . import services
 from . import r3
+from . import r4
+from .schemas import AccountDeletion, GradeConfirmation, PasswordChange, Preferences
 from .schemas import (AttendanceUpdate, CancellationActionRequest, CancellationReview, ConfirmedReason,
                       IdentityUpdate, ProfileUpdate, RegistrationSwitch)
 from .config import Settings
@@ -51,6 +56,8 @@ def optional_user(request: Request, credentials: Annotated[HTTPAuthorizationCred
         if (user is None or not user.is_active or not user.email_verified or
                 claims.get("ver", 0) != user.token_version or db.get(RevokedToken, claims["jti"]) is not None):
             raise HTTPException(401, INVALID_TOKEN, headers={"WWW-Authenticate": "Bearer"})
+        r4.check_session(db, claims, user.id)
+        request.state.locale = user.locale
         request.state.token_claims = claims
         return user
 
@@ -75,7 +82,7 @@ def create_app(settings=None):
     async def lifespan(app):
         if not schema_is_current(engine):
             engine.dispose()
-            raise RuntimeError("資料庫結構仍為舊版；請改用全新的 R3 測試資料庫，或由資料庫負責人更新結構。未自動修改原資料。")
+            raise RuntimeError("資料庫結構仍為舊版；請改用全新的 R4 測試資料庫，或由資料庫負責人更新結構。未自動修改原資料。")
         if settings.app_env == "development":
             Base.metadata.create_all(engine)
         if engine.dialect.name == "sqlite" and inspect(engine).has_table("audit_logs"):
@@ -89,6 +96,13 @@ def create_app(settings=None):
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessions = sessions
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        if any("COORDINATES_INVALID" in item["msg"] or
+               any(key in ("latitude", "longitude") for key in item["loc"]) for item in exc.errors()):
+            return JSONResponse(status_code=422, content={"detail": services.error_detail(
+                "COORDINATES_INVALID", "請同時提供合法的緯度與經度，或同時清除")})
+        return await request_validation_exception_handler(request, exc)
     sessions.configure(info={"settings": settings})
     app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
@@ -100,6 +114,10 @@ def create_app(settings=None):
         response = await call_next(request)
         if request.headers.get("Authorization") or request.url.path.startswith(("/auth/", "/me/", "/admin/", "/manage/")):
             response.headers["Cache-Control"] = "no-store"
+        explicit = request.query_params.get("locale") or request.headers.get("Accept-Language")
+        locale = ("en" if explicit.lower().startswith("en") else "zh-TW") if explicit else getattr(request.state, "locale", "zh-TW")
+        response.headers["Content-Language"] = locale
+        response.headers["Vary"] = ", ".join(filter(None, (response.headers.get("Vary"), "Accept-Language")))
         return response
 
     @app.get("/")
@@ -121,12 +139,11 @@ def create_app(settings=None):
         success = valid and user is not None and user.is_active
         services.record_login_result(db, email, success, now)
         if not success:
-            raise HTTPException(401, {"code": "INVALID_CREDENTIALS", "message": "帳號或密碼錯誤"})
+            raise HTTPException(401, services.error_detail("INVALID_CREDENTIALS", "帳號或密碼錯誤"))
         if not user.email_verified:
             raise HTTPException(403, {"code": "EMAIL_NOT_VERIFIED", "message": "請先完成信箱驗證"})
         response.headers["Cache-Control"] = "no-store"
-        return dict(access_token=issue_token(user.id, request.app.state.settings, user.token_version),
-                    token_type="bearer", expires_in=settings.access_token_minutes * 60, user=user_view(db, user))
+        return r4.token_response(db, user, settings)
 
     @app.post("/auth/logout", status_code=204, tags=["登入"])
     def logout(request: Request, db=Depends(get_db), user=Depends(required_user)):
@@ -141,6 +158,30 @@ def create_app(settings=None):
     @app.get("/auth/me", response_model=UserResponse, tags=["登入"])
     def me(db=Depends(get_db), user=Depends(required_user)):
         return user_view(db, user)
+
+    @app.post("/auth/keepalive", tags=["R4 帳號"])
+    def keepalive(request: Request, db=Depends(get_db), user=Depends(required_user)):
+        result = r4.continue_session(db, user.id, request.state.token_claims, settings)
+        return Response(status_code=204) if result is None else result
+
+    @app.patch("/me/password", response_model=TokenResponse, tags=["R4 帳號"])
+    def change_password(payload: PasswordChange, db=Depends(get_db), user=Depends(required_user)):
+        return r4.change_password(db, user.id, payload, settings)
+
+    @app.post("/me/grade-confirmation", response_model=UserResponse, tags=["R4 帳號"])
+    def confirm_grade(payload: GradeConfirmation, db=Depends(get_db), user=Depends(required_user)):
+        return r4.confirm_grade(db, user.id, payload.grade)
+
+    @app.patch("/me/preferences", response_model=UserResponse, tags=["R4 帳號"])
+    def preferences(payload: Preferences, db=Depends(get_db), user=Depends(required_user)):
+        current = db.get(User, user.id)
+        current.locale = payload.locale
+        db.commit()
+        return user_view(db, current)
+
+    @app.post("/me/account-deletion", tags=["R4 帳號"])
+    def delete_account(payload: AccountDeletion, request: Request, db=Depends(get_db), user=Depends(required_user)):
+        return r4.delete_account(db, user.id, payload, request.state.token_claims)
 
     @app.get("/me/events", response_model=list[MyEventResponse], tags=["個人活動"])
     def my_events(db=Depends(get_db), user=Depends(required_user)):
@@ -162,6 +203,8 @@ def create_app(settings=None):
     def events(response: Response, q: str | None = Query(default=None, max_length=200),
                type: str | None = Query(default=None, max_length=100),
                date_from: date | None = None, date_to: date | None = None,
+               open_only: bool = False, include_past: bool = False,
+               unit_id: int | None = Query(default=None, gt=0),
                limit: int = Query(default=30, ge=1, le=100), offset: int = Query(default=0, ge=0),
                db=Depends(get_db), user=Depends(optional_user)):
         if date_from and date_to and date_from > date_to:
@@ -169,12 +212,35 @@ def create_app(settings=None):
         if date_to == date.max:
             raise HTTPException(422, {"code": "DATE_RANGE_INVALID", "message": "結束日期超出範圍"})
         # Paged, card-sized items keep the home page fast with many events (NFR-01-02).
-        result, total = list_events(db, user, q.strip() if q else None, type, date_from, date_to, limit, offset)
+        result, total = list_events(db, user, q.strip() if q else None, type, date_from, date_to, limit, offset,
+                                   open_only, include_past, unit_id)
         response.headers["X-Total-Count"] = str(total)
         # All fields are plain response data now. Release the read connection
         # before serializing large lists instead of holding the pool slot.
         db.close()
         return result
+
+    @app.get("/events/calendar", tags=["R4 活動"])
+    def calendar(year: int = Query(ge=2, le=9998), month: int = Query(ge=1, le=12),
+                 q: str | None = Query(default=None, max_length=200),
+                 type: str | None = Query(default=None, max_length=100), unit_id: int | None = Query(default=None, gt=0),
+                 include_past: bool = False, open_only: bool = False, db=Depends(get_db), user=Depends(optional_user)):
+        return r4.calendar(db, user, date(year, month, 1), q.strip() if q else None, type, unit_id, include_past, open_only)
+
+    @app.put("/events/{event_id}/follow", tags=["R4 活動"])
+    def follow(event_id: int, db=Depends(get_db), user=Depends(required_user)):
+        return r4.follow(db, event_id, user.id, True)
+
+    @app.delete("/events/{event_id}/follow", tags=["R4 活動"])
+    def unfollow(event_id: int, db=Depends(get_db), user=Depends(required_user)):
+        return r4.follow(db, event_id, user.id, False)
+
+    @app.get("/me/follows", response_model=list[EventResponse], tags=["R4 活動"])
+    def follows(db=Depends(get_db), user=Depends(required_user)):
+        from .models import EventFollow
+        events = db.scalars(select(Event).join(EventFollow, EventFollow.event_id == Event.id)
+                           .where(EventFollow.user_id == user.id, Event.is_public.is_(True)).order_by(Event.starts_at, Event.id))
+        return [event_view(db, event, user) for event in events]
 
     @app.get("/events/{event_id}", response_model=EventResponse, tags=["活動"])
     def detail(event_id: int, db=Depends(get_db), user=Depends(optional_user)):
@@ -187,16 +253,18 @@ def create_app(settings=None):
         return result
 
     @app.get("/privacy-notice", tags=["文件"])
-    def privacy(db=Depends(get_db)):
-        return services.document_view(services.current_document(db, "privacy"))
+    def privacy(request: Request, locale: Literal["zh-TW", "en"] | None = None, db=Depends(get_db)):
+        selected = locale or ("en" if request.headers.get("Accept-Language", "").lower().startswith("en") else "zh-TW")
+        return services.document_view(services.current_document(db, "privacy"), selected)
 
     @app.get("/organizer-terms", tags=["文件"])
     def organizer_terms(db=Depends(get_db)):
         return services.document_view(services.current_document(db, "organizer"))
 
     @app.get("/faq", tags=["文件"])
-    def faq(db=Depends(get_db)):
-        return services.document_view(services.current_document(db, "faq"))
+    def faq(request: Request, locale: Literal["zh-TW", "en"] | None = None, db=Depends(get_db)):
+        selected = locale or ("en" if request.headers.get("Accept-Language", "").lower().startswith("en") else "zh-TW")
+        return services.document_view(services.current_document(db, "faq"), selected)
 
     @app.post("/organizer-terms/acknowledgements", tags=["文件"])
     def acknowledge(payload: AcknowledgeRequest, db=Depends(get_db), user=Depends(required_user)):
@@ -226,6 +294,13 @@ def create_app(settings=None):
     def departments(db=Depends(get_db)):
         return [dict(id=unit.id, name=unit.name) for unit in db.scalars(
             select(Unit).where(Unit.kind == "department", Unit.is_active.is_(True)).order_by(Unit.name, Unit.id))]
+
+    @app.get("/units/{unit_id}", tags=["R4 活動"])
+    def unit_detail(unit_id: int, db=Depends(get_db)):
+        unit = db.get(Unit, unit_id)
+        if unit is None:
+            services.fail(404, "UNIT_NOT_FOUND", "找不到單位")
+        return dict(id=unit.id, name=unit.name, kind=unit.kind, is_active=unit.is_active)
 
     @app.get("/units", tags=["單位"])
     def public_units(kind: Literal["department", "office"], db=Depends(get_db)):
@@ -317,7 +392,7 @@ def create_app(settings=None):
     def publish(kind: Literal["privacy", "organizer", "faq"], payload: DocumentRequest,
                 db=Depends(get_db), admin=Depends(required_admin)):
         db.scalar(select(User).where(User.id == admin.id).with_for_update())
-        return services.publish_document(db, kind, payload.content)
+        return services.publish_document(db, kind, payload.content, payload.content_en)
 
     @app.get("/admin/emails", tags=["維運"])
     def emails(status: Literal["pending", "sending", "sent", "failed", "cancelled"] | None = None,

@@ -135,13 +135,15 @@ def require_eligibility_and_no_conflicts(db, event, user, ignore=()):
         raise HTTPException(409, dict(code=code, message="與既有報名或候補活動撞期，請選擇取消本次或確認改報名", conflicts=overlaps))
 
 
-def notify_registration(db, event, record, label, detail="", kind="registration", key=None):
+def notify_registration(db, event, record, label, detail="", kind="registration", key=None, english_detail=None):
     user = db.get(User, record.user_id)
     settings = db.info.get("settings")
     url = (settings.public_base_url if settings else "") + f"/events/{event.id}"
     body = (f"活動：{event.name}\n時間：{s.change_display(event.starts_at)} - {s.change_display(event.ends_at)}"
             f"\n地點：{event.location}\n目前狀態：{label}\n{detail}\n活動詳情：{url}")
-    mail = OutgoingEmail(recipient=user.email, subject=f"{label}：{event.name}", body=body,
+    from .i18n import registration_mail
+    subject, body = registration_mail(user, event, label, detail, url, body, english_detail)
+    mail = OutgoingEmail(recipient=user.email, subject=subject, body=body,
                          created_at=s.utc_now(), next_attempt_at=s.utc_now(), kind=kind,
                          registration_id=record.id, registration_revision=record.revision,
                          deduplication_key=key)
@@ -271,7 +273,10 @@ def cancel_record(db, event, record, reason, allow_promotion=True, notice="已�
     db.flush()
     if s.utc_now() < event.ends_at:
         refresh_check_in_used(db, event)
-    notify_registration(db, event, record, notice, reason)
+    from .i18n import TEXT
+    english_reason = ("Removed by organizer: " + reason.split("：", 1)[1]
+                      if reason.startswith("管理者移出：") else TEXT.get(reason, reason))
+    notify_registration(db, event, record, notice, reason, english_detail=english_reason)
     if allow_promotion:
         promote(db, event)
 
@@ -346,6 +351,9 @@ def update_profile(db, user_id, payload, actor_id=None):
     if identity == "student" and payload.grade is None:
         s.fail(422, "GRADE_REQUIRED", "學生必須填寫年級")
     user.identity, user.department_id, user.grade = identity, unit.id, payload.grade if identity == "student" else None
+    if identity == "student":
+        from .r4 import academic_year
+        user.grade_confirmed_year = academic_year()
     if actor_id is not None:
         audit(db, actor_id, "identity.correct", user_id, before=before,
               after=dict(identity=user.identity, department_id=user.department_id, grade=user.grade))
@@ -353,17 +361,20 @@ def update_profile(db, user_id, payload, actor_id=None):
     return s.user_view(db, user)
 
 
-def managers_notify(db, event, subject, body):
+def managers_notify(db, event, subject, body, subject_en=None, body_en=None):
     people = db.scalars(select(User).join(UnitManager, UnitManager.user_id == User.id)
         .where(UnitManager.unit_id == event.unit_id, User.is_active.is_(True), User.email_verified.is_(True))).all()
     for user in people:
-        s.queue_email(db, user.email, subject, body)
+        if user.locale == "en" and subject_en is not None:
+            s.queue_email(db, user.email, subject_en, body_en)
+        else:
+            s.queue_email(db, user.email, subject, body)
 
 
 def notify_request_result(db, event, record, item):
     labels = {"approved": "取消申請已核准", "rejected": "取消申請已拒絕", "auto_approved": "取消申請已自動核准"}
     notify_registration(db, event, record, labels[item.status], item.rejection_reason or "",
-                        key=f"cancellation-result:{item.id}")
+                        key=f"cancellation-result:{item.id}", english_detail=item.rejection_reason or "")
 
 
 def submit_request(db, event_id, user_id, reason):
@@ -379,7 +390,8 @@ def submit_request(db, event_id, user_id, reason):
     item = CancellationRequest(registration_id=record.id, active_registration_id=record.id,
          reason=reason, status="pending", submitted_at=now, auto_approve_at=min(now+timedelta(hours=72), event.starts_at))
     db.add(item); db.flush()
-    managers_notify(db, event, f"取消申請：{event.name}", f"申請編號：{item.id}\n申請者：{db.get(User,user_id).name}\n原因：{reason}\n未處理將於 {s.change_display(item.auto_approve_at)} 自動核准。")
+    managers_notify(db, event, f"取消申請：{event.name}", f"申請編號：{item.id}\n申請者：{db.get(User,user_id).name}\n原因：{reason}\n未處理將於 {s.change_display(item.auto_approve_at)} 自動核准。",
+        f"Cancellation request: {event.name}", f"Request: {item.id}\nApplicant: {db.get(User,user_id).name}\nReason: {reason}\nAutomatic approval at {s.change_display(item.auto_approve_at)} (Taiwan time).")
     db.commit()
     return request_view(item)
 
@@ -517,15 +529,18 @@ def registration_context(db, event, user, activity_status):
     return data
 
 
-def notify_event_change(db,event,differences,rescheduled):
+def notify_event_change(db,event,differences,rescheduled,english_differences=None):
     records = db.scalars(select(Registration).where(Registration.event_id==event.id, Registration.status.in_(ACTIVE))).all()
     for record in records:
         text_body = "以下為修改前後差異（台灣時間）：\n" + "\n".join(differences)
+        text_en = "Changes (before and after; Taiwan time):\n" + "\n".join(english_differences or differences)
         overlap = [x for x in conflicts(db,record.user_id,event) if x["status"]=="registered"]
         if rescheduled and overlap:
             text_body += "\n新時間與下列已報名活動衝突（系統不自動取消）：\n"+"\n".join(
                 f"{x['name']}：{s.change_display(datetime.fromisoformat(x['start_time']))} - {s.change_display(datetime.fromisoformat(x['end_time']))}" for x in overlap)
-        mail = notify_registration(db,event,record,"活動異動",text_body,kind="event_change")
+            text_en += "\nThe new time conflicts with these registered events (no automatic cancellation):\n" + "\n".join(
+                f"{x['name']}: {s.change_display(datetime.fromisoformat(x['start_time']))} - {s.change_display(datetime.fromisoformat(x['end_time']))}" for x in overlap)
+        mail = notify_registration(db,event,record,"活動異動",text_body,kind="event_change",english_detail=text_en)
         mail.event_revision, mail.reschedule_notice = event.notification_revision, rescheduled
 
 
@@ -572,6 +587,9 @@ def cancellation_action(db,user_id,raw,settings):
 
 
 def reminder_is_current(db,mail):
+    from .r4 import follow_mail_is_current
+    if not follow_mail_is_current(db, mail):
+        return False
     if mail.kind!="event_reminder":
         return True
     record=db.get(Registration,mail.registration_id)
@@ -606,7 +624,9 @@ def process_scheduled(sessions,settings):
                         complete_request(db,item,"auto_approved"); totals["auto_approved"]+=1
                     elif (item.reminder_sent_at is None and item.auto_approve_at-item.submitted_at>=timedelta(hours=24)
                           and now>=item.auto_approve_at-timedelta(hours=24)):
-                        managers_notify(db,event,f"取消申請即將自動核准：{event.name}",f"申請編號：{item.id}；未處理將於 {s.change_display(item.auto_approve_at)} 自動核准。")
+                        managers_notify(db,event,f"取消申請即將自動核准：{event.name}",f"申請編號：{item.id}；未處理將於 {s.change_display(item.auto_approve_at)} 自動核准。",
+                            f"Cancellation request will be approved automatically: {event.name}",
+                            f"Request: {item.id}. Automatic approval at {s.change_display(item.auto_approve_at)} (Taiwan time).")
                         item.reminder_sent_at=now; totals["request_alerts"]+=1
                 if now>=event.registration_closes_at and event.deadline_settled_at is None:
                     for record in waitlist(db,event.id):
@@ -636,7 +656,9 @@ def process_scheduled(sessions,settings):
                         mail=notify_registration(db,event,record,"活動前一天提醒",
                             f"注意事項：{event.notes or '無'}\n取消期限：{deadline}；截止後請申請取消。"
                             f"\n取消／申請入口：{url}\n須登入本人帳號並二次確認；審核期間仍保有報名義務。",
-                            kind="event_reminder",key=key)
+                            kind="event_reminder",key=key,
+                            english_detail=f"Notes: {event.notes or 'None'}\nCancellation deadline: {deadline}; submit a cancellation request after the deadline."
+                            f"\nCancellation / request link: {url}\nSign in to your own account and confirm. Your registration remains binding during review.")
                         mail.event_start_at=event.starts_at;totals["reminders"]+=1
             db.commit()
         except Exception:

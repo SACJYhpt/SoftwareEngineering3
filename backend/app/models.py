@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Float, Integer, JSON, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -26,6 +26,9 @@ class User(Base):
     grade: Mapped[int | None] = mapped_column(Integer, nullable=True)
     email_verified: Mapped[bool] = mapped_column(default=False, server_default=text("0"))
     token_version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    locale: Mapped[str] = mapped_column(String(10), default="zh-TW", server_default="zh-TW")
+    privacy_locale: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    grade_confirmed_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     privacy_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
@@ -57,6 +60,24 @@ class RevokedToken(Base):
     __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
     jti: Mapped[str] = mapped_column(String(64), primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+    __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class EventFollow(Base):
+    __tablename__ = "event_follows"
+    __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class LoginThrottle(Base):
@@ -103,6 +124,8 @@ class Event(Base):
     name: Mapped[str] = mapped_column(String(200))
     category: Mapped[str] = mapped_column(String(100))
     location: Mapped[str] = mapped_column(String(255))
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     description: Mapped[str] = mapped_column(Text)
     contact_information: Mapped[str] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -160,6 +183,7 @@ class PublishedDocument(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), index=True)
     version: Mapped[int] = mapped_column(Integer)
+    content_en: Mapped[str | None] = mapped_column(Text, nullable=True)
     content: Mapped[str] = mapped_column(Text)
     published_at: Mapped[datetime] = mapped_column(DateTime)
 

@@ -33,9 +33,13 @@ class UserResponse(BaseModel):
     department: UnitResponse | None = None
     grade: int | None = None
     managed_units: list[UnitResponse]
+    locale: Literal["zh-TW", "en"] = "zh-TW"
+    grade_confirmation_required: bool = False
 
 
 class TokenResponse(BaseModel):
+    idle_timeout_seconds: int = 1800
+    idle_warning_seconds: int = 60
     access_token: str
     token_type: str = "bearer"
     expires_in: int
@@ -49,6 +53,8 @@ class EventCreate(BaseModel):
     type: str = Field(min_length=1, max_length=100)
     description: str = Field(min_length=1)
     location: str = Field(min_length=1, max_length=255)
+    latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False, strict=True)
+    longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False, strict=True)
     contact_information: str = Field(min_length=1, max_length=255)
     start_time: AwareDatetime
     end_time: AwareDatetime
@@ -66,6 +72,8 @@ class EventCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_times(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("COORDINATES_INVALID: latitude and longitude must be provided together")
         if self.end_time <= self.start_time:
             raise ValueError("end_time must be later than start_time")
         if self.registration_start >= self.registration_deadline:
@@ -113,6 +121,10 @@ class EventResponse(BaseModel):
     my_registration_status: str | None
     can_register: bool
     cancellation_reason: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    google_maps_url: str = ""
+    is_following: bool = False
     waitlist_enabled: bool = False
     waitlist_capacity: int | None = None
     eligibility_identities: list[str] = Field(default_factory=list)
@@ -142,6 +154,7 @@ class EventSummary(BaseModel):
     waitlist_position: int | None = None
     waitlist_count: int = 0
     waitlist_enabled: bool = False
+    is_following: bool = False
 
 
 class MyEventResponse(EventResponse):
@@ -201,6 +214,7 @@ class SignupRequest(EmailRequest, PasswordRequest):
     identity: Literal["student", "teacher", "staff"]
     department_id: int = Field(strict=True, gt=0)
     grade: int | None = Field(default=None, strict=True, ge=1, le=MAX_GRADE)
+    locale: Literal["zh-TW", "en"] = "zh-TW"
     consent: bool
     privacy_version: int = Field(strict=True, gt=0)
 
@@ -223,6 +237,7 @@ class ResetPasswordRequest(TokenRequest, PasswordRequest):
 class DocumentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     content: str = Field(min_length=1, max_length=100000)
+    content_en: str | None = Field(default=None, min_length=1, max_length=100000)
 
 
 class AcknowledgeRequest(BaseModel):
@@ -248,6 +263,8 @@ class EventUpdate(BaseModel):
     type: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, min_length=1)
     location: str | None = Field(default=None, min_length=1, max_length=255)
+    latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False, strict=True)
+    longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False, strict=True)
     contact_information: str | None = Field(default=None, min_length=1, max_length=255)
     start_time: AwareDatetime | None = None
     end_time: AwareDatetime | None = None
@@ -264,7 +281,10 @@ class EventUpdate(BaseModel):
 
     @model_validator(mode="after")
     def no_null_required_fields(self):
-        for key in self.model_fields_set - {"capacity", "notes", "waitlist_capacity"}:
+        supplied = self.model_fields_set & {"latitude", "longitude"}
+        if supplied and (len(supplied) != 2 or (self.latitude is None) != (self.longitude is None)):
+            raise ValueError("COORDINATES_INVALID: send both coordinates or both null")
+        for key in self.model_fields_set - {"capacity", "notes", "waitlist_capacity", "latitude", "longitude"}:
             if getattr(self, key) is None:
                 raise ValueError(f"{key} cannot be null")
         return self
@@ -332,3 +352,30 @@ class CancelEventRequest(BaseModel):
         if not self.reason:
             raise ValueError("reason cannot be blank")
         return self
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=8, max_length=256)
+
+    @model_validator(mode="after")
+    def validate_password(self):
+        PasswordRequest(password=self.new_password)
+        return self
+
+
+class AccountDeletion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=256)
+    confirm: bool = Field(default=False, strict=True)
+
+
+class Preferences(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    locale: Literal["zh-TW", "en"]
+
+
+class GradeConfirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    grade: int = Field(strict=True, ge=1, le=MAX_GRADE)

@@ -274,7 +274,8 @@ def test_terms_version_changes_block_new_publication_until_ack(application, clie
 def test_faq_is_public_but_only_admin_can_publish(client,headers,admin):
     assert client.get('/faq').status_code==200
     assert client.post('/admin/documents/faq',json={'content':'新版 FAQ'},headers=headers).status_code==403
-    published=client.post('/admin/documents/faq',json={'content':'新版 FAQ'},headers=admin)
+    # R4 publishes both translations under one version (SRD v0.8 B16).
+    published=client.post('/admin/documents/faq',json={'content':'新版 FAQ','content_en':'Updated FAQ'},headers=admin)
     assert published.status_code==201
     assert client.get('/faq').json()['content']=='新版 FAQ'
     assert datetime.fromisoformat(client.get('/faq').json()['published_at']).utcoffset() == timedelta(0)

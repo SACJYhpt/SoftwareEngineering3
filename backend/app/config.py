@@ -22,6 +22,9 @@ class Settings:
     mail_from: str = "events@ntou.edu.tw"
     backup_dir: str = str(Path(__file__).resolve().parents[1] / ".backups")
     backup_enabled: bool = False
+    idle_timeout_seconds: int = 1800
+    session_touch_seconds: int = 60
+    token_refresh_seconds: int = 600
 
     @classmethod
     def from_env(cls):
@@ -55,4 +58,7 @@ class Settings:
                    base_url, os.getenv("SMTP_HOST", ""), int(os.getenv("SMTP_PORT", "587")),
                    os.getenv("SMTP_USER", ""), os.getenv("SMTP_PASSWORD", ""), security,
                    os.getenv("MAIL_FROM", "events@ntou.edu.tw"),
-                   os.getenv("BACKUP_DIR", cls.backup_dir), os.getenv("BACKUP_ENABLED", "0") == "1")
+                   os.getenv("BACKUP_DIR", cls.backup_dir), os.getenv("BACKUP_ENABLED", "0") == "1",
+                   max(1, int(os.getenv("IDLE_TIMEOUT_SECONDS", "1800"))),
+                   max(0, int(os.getenv("SESSION_TOUCH_SECONDS", "60"))),
+                   max(1, int(os.getenv("TOKEN_REFRESH_SECONDS", "600"))))

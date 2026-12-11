@@ -15,6 +15,9 @@
 
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'event_app'@'%';
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON event_registration.user_sessions TO 'event_app'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON event_registration.event_follows TO 'event_app'@'%';
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON event_registration.account_requests TO 'event_app'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON event_registration.account_tokens TO 'event_app'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON event_registration.backup_records TO 'event_app'@'%';
