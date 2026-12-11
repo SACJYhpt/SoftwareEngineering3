@@ -22,6 +22,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -55,7 +56,7 @@ def wait_ready(base_url, timeout=30):
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            if httpx.get(base_url + "/", timeout=2).status_code == 200:
+            if httpx.get(base_url + "/", timeout=2, trust_env=urlsplit(base_url).hostname not in {"127.0.0.1", "localhost", "::1"}).status_code == 200:
                 return
         except httpx.HTTPError:
             time.sleep(0.3)
@@ -65,7 +66,8 @@ def wait_ready(base_url, timeout=30):
 def run_load(base_url, users, requests_per_user, ids):
     def user_session(_):
         timings = []
-        with httpx.Client(base_url=base_url, timeout=30) as client:
+        with httpx.Client(base_url=base_url, timeout=30,
+                          trust_env=urlsplit(base_url).hostname not in {"127.0.0.1", "localhost", "::1"}) as client:
             for _ in range(requests_per_user):
                 path = "/events" if random.random() < 0.5 else f"/events/{random.choice(ids)}"
                 started = time.perf_counter()
@@ -113,7 +115,8 @@ def main():
             # covers servers that ignore limit/offset and return everything at once.
             ids, offset = [], 0
             while True:
-                page = httpx.get(base_url + "/events", params={"limit": 100, "offset": offset}, timeout=60).json()
+                page = httpx.get(base_url + "/events", params={"limit": 100, "offset": offset}, timeout=60,
+                                 trust_env=urlsplit(base_url).hostname not in {"127.0.0.1", "localhost", "::1"}).json()
                 new = [event["id"] for event in page if event["id"] not in set(ids)]
                 ids += new
                 offset += 100
