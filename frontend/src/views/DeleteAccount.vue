@@ -1,0 +1,4 @@
+<template><main class="page"><form class="panel" @submit.prevent="submit"><h1>刪除帳號</h1><p>刪除不可復原。未來活動的報名可能取消；歷史紀錄及依法須保留的資料可能保留，實際規則待後端確認。</p><p v-if="restricted" class="alert alert-info">須先請系統管理員取消管理權限</p><div class="field"><label>密碼<input v-model="password" type="password" required autocomplete="current-password"/></label></div><div class="field"><label>輸入「刪除」確認<input v-model="confirmation" required/></label></div><p v-if="error" class="alert alert-error">{{error}}</p><button class="btn btn-danger" :disabled="restricted||confirmation!=='刪除'||!password">刪除帳號</button><p class="muted">目前後端尚未提供刪除帳號 API。</p></form></main></template>
+<script setup>
+import {ref,computed} from 'vue';import {isAdmin,managedUnits} from '../auth';const password=ref(''),confirmation=ref(''),error=ref('');const restricted=computed(()=>isAdmin.value||managedUnits.value.length>0);function submit(){error.value='目前後端尚未提供刪除帳號 API，未刪除任何資料。'}
+</script>

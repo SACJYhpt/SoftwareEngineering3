@@ -63,6 +63,10 @@ async function send(path, { method = 'GET', body, withAuth = true }) {
 // caller marked the read as public (guestRetry), so it can be repeated as a guest.
 async function failure(response, options) {
   const error = toApiError(response.status, await response.json().catch(() => null))
+  if (error.code === 'SESSION_IDLE_TIMEOUT' && response.status === 401) {
+    window.dispatchEvent(new Event('ntou-idle-timeout'))
+    clearSession()
+  }
   if (error.code === 'INVALID_TOKEN') {
     clearSession()
     if (options.guestRetry && (options.method || 'GET') === 'GET' && options.withAuth !== false) return

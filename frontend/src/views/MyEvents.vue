@@ -1,6 +1,6 @@
 <template>
     <main class="page">
-        <h1>我的活動</h1>
+        <h1>我的活動</h1><section class="panel"><h2>我關注的活動（此瀏覽器）</h2><p v-if="!followed.length">尚未關注活動</p><p v-for="e in followed" :key="e.id"><router-link :to="`/events/${e.id}`">{{e.name}}</router-link> <button class="btn btn-outline" @click="toggleFollow(e)">取消關注</button></p></section>
         <div class="tabs" role="tablist">
             <button role="tab" :aria-selected="tab === 'upcoming'" :class="{ active: tab === 'upcoming' }" @click="tab = 'upcoming'">
                 即將參加
@@ -77,6 +77,7 @@
 </template>
 
 <script setup>
+    import {followed,toggleFollow} from '../follow'
     import { onMounted, ref } from 'vue'
     import { request } from '../api'
     import { STATUS_TONE, attendanceLabel, attendanceTone, formatDateTime, formatRange } from '../format'

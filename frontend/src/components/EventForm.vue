@@ -48,6 +48,7 @@
         <div :class="['field', { invalid: errors.location }]">
             <label for="location" class="required">地點</label>
             <input id="location" v-model="form.location" maxlength="255" />
+            <MapPicker />
             <span v-if="errors.location" class="error">{{ errors.location }}</span>
         </div>
         <div class="two-col">
@@ -169,6 +170,7 @@
 <script setup>
     import { computed, ref, watch } from 'vue'
     import { defaultWaitlistCapacity, isPositiveInt } from '../eventForm'
+    import MapPicker from './MapPicker.vue'
     import { GRADES, IDENTITY_LABELS } from '../format'
 
     const props = defineProps({

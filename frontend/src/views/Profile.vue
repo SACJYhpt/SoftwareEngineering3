@@ -1,7 +1,7 @@
 <template>
     <main class="page narrow">
         <form class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>個人資料</h1>
+            <h1>個人資料</h1><p><router-link to="/me/password">修改密碼</router-link>　<router-link to="/me/delete-account">刪除帳號</router-link></p><p v-if="auth.user?.role==='admin' || auth.user?.managed_units?.length" class="muted">刪除帳號前須先請系統管理員取消管理權限。</p>
             <p class="muted">修改系所與年級後，新的報名將以更新後的資料判斷資格；已成立的報名不受影響。</p>
 
             <p v-if="loadError" class="alert alert-error" role="alert">{{ loadError }}</p>

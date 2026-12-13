@@ -17,13 +17,15 @@ export const auth = reactive(load())
 
 function save() {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ token: auth.token, user: auth.user }))
+    sessionStorage.setItem(KEY, JSON.stringify({ token: auth.token, user: auth.user, expiresAt: auth.expiresAt }))
   } catch {
     // Storage may be blocked (private mode); the session then lasts for this page only.
   }
 }
 
-export function clearSession() {
+export function clearSession(broadcast = true) {
+  if (broadcast && auth.user?.id) { try { localStorage.setItem(`ntou-logout-${auth.user.id}`, String(Date.now())) } catch {} }
+  auth.expiresAt = null
   auth.token = null
   auth.user = null
   try {
@@ -39,6 +41,7 @@ export const isAdmin = computed(() => Boolean(auth.user && auth.user.role === 'a
 
 export async function login(email, password) {
   const result = await request('/auth/login', { method: 'POST', body: { email, password }, withAuth: false })
+  auth.expiresAt = Date.now() + result.expires_in * 1000
   auth.token = result.access_token
   auth.user = result.user
   save()
@@ -60,3 +63,5 @@ export async function refreshUser() {
   save()
   return auth.user
 }
+
+export function replaceToken(result) { if(result.access_token) { auth.token=result.access_token; auth.expiresAt=Date.now()+result.expires_in*1000; save() } }

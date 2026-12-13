@@ -36,9 +36,9 @@
                     <dt>活動時間</dt>
                     <dd>{{ formatRange(event.start_time, event.end_time) }}</dd>
                     <dt>地點</dt>
-                    <dd>{{ event.location }}</dd>
+                    <dd><EventMap :location="event.location" :latitude="event.latitude" :longitude="event.longitude" /></dd>
                     <dt>主辦單位</dt>
-                    <dd>{{ event.unit.name }}</dd>
+                    <dd><router-link :to="`/units/${event.unit.id}`">{{ event.unit.name }}</router-link></dd>
                     <dt>聯絡方式</dt>
                     <dd>{{ event.contact_information }}</dd>
                     <dt>報名期間</dt>
@@ -82,7 +82,7 @@
                 <div v-if="hasPendingCancellation" class="alert alert-info" role="status">
                     取消申請審核中。若管理者尚未處理，系統將於 {{ formatDateTime(event.cancellation_request.auto_approve_at) }} 自動核准。
                 </div>
-                <button :class="['btn', 'btn-large', action.kind]" :disabled="!action.enabled || submitting || switching" @click="onPrimaryAction">
+                <button v-if="event.status !== '已結束'" :class="['btn', 'btn-large', action.kind]" :disabled="!action.enabled || submitting || switching" @click="onPrimaryAction">
                     {{ submitting ? '送出中…' : action.label }}
                 </button>
                 <p v-if="isWaitlistedStatus(event.my_registration_status)" class="alert alert-waitlist">
@@ -90,7 +90,7 @@
                     <button class="btn btn-outline btn-small" type="button" :disabled="submitting" @click="cancelWaitlist">取消候補</button>
                 </p>
                 <p v-if="event.my_registration_status === '未遞補'" class="badge badge-muted">未遞補</p>
-                <p v-if="action.hint" class="muted hint">{{ action.hint }}</p>
+                <div v-if="followAvailable && isLoggedIn"><button class="btn btn-outline" @click="toggleFollow(event)">{{followed.some(e=>e.id===event.id)?'取消關注':'關注'}}</button><p class="muted">關注僅儲存在此瀏覽器，尚未與後端同步。</p></div><p v-if="action.hint" class="muted hint">{{ action.hint }}</p>
                 <!-- 截止前取消報名，需二次確認 (ER-US-E02) -->
                 <template v-if="event.my_registration_status === '已報名'">
                     <p v-if="event.can_cancel_registration && event.direct_cancel_deadline" class="muted hint cancel-deadline">
@@ -163,7 +163,9 @@
 </template>
 
 <script setup>
-    import { computed, ref, watch } from 'vue'
+    import {followed,toggleFollow} from '../follow'
+    import EventMap from '../components/EventMap.vue'
+    import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
     import { download, request } from '../api'
     import { isLoggedIn, managedUnits } from '../auth'
@@ -383,6 +385,9 @@
     }
 
     // The button only reflects the server's view; the registration API re-checks everything.
+    const clock=ref(Date.now());let clockTimer;onMounted(()=>{clockTimer=setInterval(()=>{clock.value=Date.now()},1000)});onUnmounted(()=>clearInterval(clockTimer))
+    const followAvailable=computed(()=>event.value?.status==='報名未開始' && clock.value < Date.parse(event.value.registration_start))
+    watch(followAvailable,(next,previous)=>{if(previous && !next && event.value?.status==='報名未開始')load()})
     const action = computed(() => {
         const e = event.value
         if (e.my_registration_status === '已報名') return { enabled: false, label: '已報名' }

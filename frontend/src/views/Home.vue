@@ -29,18 +29,18 @@
                 </label>
                 <button class="btn btn-outline" type="button" :disabled="!hasFilters" @click="clearFilters">清除條件</button>
             </div>
-        </form>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px"><label><input type="checkbox" v-model="filters.open_only" true-value="1" false-value=""/> 僅顯示可報名</label><label><input type="checkbox" v-model="filters.include_past" true-value="1" false-value=""/> 包含已結束活動</label><button type="button" class="btn btn-outline" @click="calendar=!calendar">{{calendar?'列表檢視':'月曆檢視'}}</button></div><p v-if="filters.include_past" class="muted">目前後端尚未提供已結束活動列表。</p></form>
 
-        <p v-if="loading" class="muted">載入中…</p>
+        <EventCalendar v-if="calendar" :filters="filters"/><p v-else-if="loading" class="muted">載入中…</p>
         <div v-else-if="error" class="alert alert-error">
             {{ error }} <button class="btn btn-outline" @click="search">重新載入</button>
         </div>
-        <p v-else-if="events.length === 0" class="muted empty">
+        <p v-else-if="visibleEvents.length === 0 && events.length >= total" class="muted empty">
             {{ hasFilters ? '找不到符合的活動' : '目前沒有即將舉行的活動。' }}
         </p>
         <template v-else>
             <div class="event-grid">
-                <EventCard v-for="event in events" :key="event.id" :event="event" />
+                <EventCard v-for="event in visibleEvents" :key="event.id" :event="event" />
             </div>
             <div class="more">
                 <p class="muted">已顯示 {{ events.length }} / {{ total }} 個活動</p>
@@ -57,10 +57,11 @@
     import { computed, onMounted, reactive, ref, watch } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
     import { request } from '../api'
+    import EventCalendar from '../components/EventCalendar.vue'
     import EventCard from '../components/EventCard.vue'
 
     const PAGE_SIZE = 30
-    const EMPTY = { q: '', type: '', date_from: '', date_to: '' }
+    const EMPTY = { q: '', type: '', date_from: '', date_to: '', open_only: '', include_past: '' }
     const route = useRoute()
     const router = useRouter()
 
@@ -79,6 +80,8 @@
     const types = ref([])
     const events = ref([])
     const total = ref(0)
+    const calendar = ref(false)
+    const visibleEvents = computed(()=>events.value.filter(e=>!filters.open_only || e.status==='開放中'))
     const loading = ref(true)
     const loadingMore = ref(false)
     const error = ref('')
@@ -90,7 +93,7 @@
     function query(offset) {
         const params = new URLSearchParams({ limit: PAGE_SIZE, offset })
         for (const [key, value] of Object.entries(filters)) {
-            if (value) params.set(key, value)
+            if (value && !['open_only','include_past'].includes(key)) params.set(key, value)
         }
         return `/events?${params}`
     }
@@ -165,7 +168,7 @@
     })
 
     // Type and dates apply as soon as they change; the keyword applies on 搜尋 / Enter.
-    watch(() => [filters.type, filters.date_from, filters.date_to], search)
+    watch(() => [filters.type, filters.date_from, filters.date_to, filters.open_only, filters.include_past], search)
     watch(() => filters.q, (value) => {
         if (!value) search()
     })

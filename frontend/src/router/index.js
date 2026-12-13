@@ -21,7 +21,13 @@ import ManageAttendance from '../views/ManageAttendance.vue'
 import OrganizerTerms from '../views/OrganizerTerms.vue'
 import Admin from '../views/Admin.vue'
 
+import UnitEvents from '../views/UnitEvents.vue'
+import ChangePassword from '../views/ChangePassword.vue'
+import DeleteAccount from '../views/DeleteAccount.vue'
 const routes = [
+    {path:'/me/password',component:ChangePassword,meta:{requiresAuth:true}},
+    {path:'/me/delete-account',component:DeleteAccount,meta:{requiresAuth:true}},
+    {path:'/units/:id',component:UnitEvents},
     { path: '/', component: Home }, // 首頁、搜尋、篩選 (ER-US-B01、B04、B05)
     { path: '/events/:id(\\d+)', component: EventDetail }, // 活動詳情、分享、取消報名 (ER-US-B02、B11、E02)
     { path: '/events/:id(\\d+)/cancellation-request', component: CancellationRequest, meta: { requiresAuth: true } }, // 截止後取消申請 (ER-US-E02)
