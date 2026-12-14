@@ -38,12 +38,14 @@ def require_manage_unit(db, user_id: int, unit_id: int) -> None:
 
 
 def user_view(db, user):
+    from .r4 import academic_year
     # Account context for the MVP unit selector; no unit CRUD or role shortcut.
     units = db.scalars(select(Unit).join(UnitManager, UnitManager.unit_id == Unit.id)
                        .where(UnitManager.user_id == user.id, Unit.is_active.is_(True)).order_by(Unit.id)).all()
     department = db.get(Unit, user.department_id) if user.department_id else None
     return dict(id=user.id, email=user.email, name=user.name, role=user.role,
-                identity=user.identity, grade=user.grade,
+                identity=user.identity, grade=user.grade, locale=user.locale,
+                grade_confirmation_required=user.identity == "student" and (user.grade_confirmed_year or 0) < academic_year(),
                 department=dict(id=department.id, name=department.name) if department else None,
                 managed_units=[dict(id=unit.id, name=unit.name) for unit in units])
 
@@ -118,6 +120,8 @@ def event_status(event, count, now):
 
 def event_view(db, event, user, count=None, registered=None, unit=None, my_status=None, now=None):
     """Build the API view; list_events passes prefetched values to avoid per-event queries."""
+    from .r4 import maps_url
+    from .models import EventFollow
     if count is None:
         count = count_registrations(db, event.id)
     if registered is None:
@@ -138,6 +142,9 @@ def event_view(db, event, user, count=None, registered=None, unit=None, my_statu
                 registration_start=opens_at,
                 registration_deadline=closes_at, registration_count=count,
                 location=event.location, description=event.description, notes=event.notes,
+                latitude=event.latitude, longitude=event.longitude,
+                google_maps_url=maps_url(event),
+                is_following=bool(user and db.get(EventFollow, (user.id, event.id))),
                 starts_at=starts_at, ends_at=ends_at,
                 registration_opens_at=opens_at,
                 registration_closes_at=closes_at,
@@ -167,7 +174,7 @@ def create_event(db, payload, user_id):
     r3.validate_eligibility_settings(db, payload)
     r3.overlap_warning(db, payload.unit_id, start, payload.end_time.astimezone(timezone.utc).replace(tzinfo=None), payload.confirm_overlap)
     event = Event(unit_id=payload.unit_id, owner_id=user_id, name=payload.name, category=payload.type,
-                  description=payload.description, location=payload.location,
+                  description=payload.description, location=payload.location, latitude=payload.latitude, longitude=payload.longitude,
                   contact_information=payload.contact_information, notes=payload.notes,
                   starts_at=start, ends_at=payload.end_time.astimezone(timezone.utc).replace(tzinfo=None),
                   registration_opens_at=payload.registration_start.astimezone(timezone.utc).replace(tzinfo=None),
@@ -211,36 +218,11 @@ def keyword_conditions(keyword):
     return conditions
 
 
-def list_events(db, user, keyword=None, event_type=None, date_from=None, date_to=None, limit=30, offset=0):
-    """One page of matching upcoming events and the total match count (NFR-01-02)."""
-    from . import r3
-    now = utc_now()
-    query = select(Event).where(Event.is_public.is_(True), Event.is_cancelled.is_(False), Event.starts_at > now)
-    if keyword:
-        query = query.where(*keyword_conditions(keyword))
-    if event_type:
-        query = query.where(Event.category == event_type)
-    taiwan = timezone(timedelta(hours=8))
-    # B05: an event matches when its period overlaps the selected Taiwan-date range.
-    if date_from and date_from != datetime.min.date():
-        query = query.where(Event.ends_at > datetime.combine(date_from, datetime.min.time(), taiwan).astimezone(timezone.utc).replace(tzinfo=None))
-    if date_to:
-        query = query.where(Event.starts_at < datetime.combine(date_to + timedelta(days=1), datetime.min.time(), taiwan).astimezone(timezone.utc).replace(tzinfo=None))
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    events = db.scalars(query.order_by(Event.starts_at, Event.id).limit(limit).offset(offset)).all()
-    ids = [event.id for event in events]
-    if not ids:
-        return [], total
-    counts = dict(db.execute(select(Registration.event_id, func.count(Registration.id))
-                             .where(Registration.event_id.in_(ids), Registration.status == "registered").group_by(Registration.event_id)).all())
-    mine = {}
-    if user is not None:
-        mine = dict(db.execute(select(Registration.event_id, Registration.status)
-                              .where(Registration.user_id == user.id, Registration.event_id.in_(ids))).all())
-    units = {unit.id: unit for unit in db.scalars(select(Unit).where(Unit.id.in_({e.unit_id for e in events})))}
-    return [event_view(db, event, user, counts.get(event.id, 0), mine.get(event.id) == "registered", units[event.unit_id],
-                       r3.STATUS_LABELS.get(mine.get(event.id), "未報名") if user else None, now)
-            for event in events], total
+def list_events(db, user, keyword=None, event_type=None, date_from=None, date_to=None, limit=30, offset=0,
+                open_only=False, include_past=False, unit_id=None):
+    from .r4 import list_events as list_r4_events
+    return list_r4_events(db, user, keyword, event_type, date_from, date_to, limit, offset,
+                          open_only, include_past, unit_id)
 
 
 def list_my_upcoming_events(db, user):
@@ -296,13 +278,20 @@ def registration_view(record, count, capacity, existing):
                 registration_count=count, status="registered", already_registered=existing)
 
 
-def fail(status, code, message):
-    raise HTTPException(status, {"code": code, "message": message})
+def error_detail(code, message, **parameters):
+    """Stable codes and parameters; frontend owns presentation translations."""
+    return {"code": code, "message": message, **parameters}
 
 
-def document_view(document):
+def fail(status, code, message, **parameters):
+    raise HTTPException(status, error_detail(code, message, **parameters))
+
+
+def document_view(document, locale="zh-TW"):
+    if locale == "en" and document.kind != "organizer" and not document.content_en:
+        fail(503, "DOCUMENT_TRANSLATION_MISSING", "英文文件尚未發布")
     return dict(id=document.id, kind=document.kind, version=document.version,
-                content=document.content, published_at=as_utc(document.published_at))
+                content=document.content_en if locale == "en" and document.kind != "organizer" else document.content, published_at=as_utc(document.published_at))
 
 
 def current_document(db, kind):
@@ -313,10 +302,14 @@ def current_document(db, kind):
     return document
 
 
-def publish_document(db, kind, content):
+def publish_document(db, kind, content, content_en=None):
+    if kind in ("privacy", "faq") and not content_en:
+        fail(422, "DOCUMENT_ENGLISH_REQUIRED", "個資告知與常見問題須同時提供中英文")
+    if kind == "organizer" and content_en is not None:
+        fail(422, "DOCUMENT_CHINESE_ONLY", "主辦規範僅提供中文")
     # Lock the publisher's user row in the API to serialize version allocation.
     version = (db.scalar(select(func.max(PublishedDocument.version)).where(PublishedDocument.kind == kind)) or 0) + 1
-    document = PublishedDocument(kind=kind, version=version, content=content, published_at=utc_now())
+    document = PublishedDocument(kind=kind, version=version, content=content, content_en=content_en, published_at=utc_now())
     db.add(document)
     db.commit()
     return document_view(document)
@@ -340,8 +333,12 @@ def acknowledge_organizer(db, user_id, document_id):
 
 
 def queue_email(db, recipient, subject, body):
+    from .i18n import localize_mail
+    subject, body = localize_mail(db, recipient, subject, body)
     now = utc_now()
-    db.add(OutgoingEmail(recipient=recipient, subject=subject, body=body, created_at=now, next_attempt_at=now))
+    mail = OutgoingEmail(recipient=recipient, subject=subject, body=body, created_at=now, next_attempt_at=now)
+    db.add(mail)
+    return mail
 
 
 def new_account_token(db, user, purpose, settings):
@@ -365,6 +362,7 @@ def home_unit_kind(identity):
 
 
 def signup(db, payload, settings):
+    from .r4 import academic_year
     from .security import hash_password
     if db.bind.dialect.name == "sqlite":
         db.execute(text("BEGIN IMMEDIATE"))
@@ -376,6 +374,7 @@ def signup(db, payload, settings):
     privacy = current_document(db, "privacy")
     if privacy.version != payload.privacy_version:
         fail(409, "PRIVACY_NOTICE_OUTDATED", "個資告知已更新，請重新確認")
+    document_view(privacy, payload.locale)
     # Students and teachers belong to an academic unit; administrative staff to an office.
     expected = home_unit_kind(payload.identity)
     department = db.get(Unit, payload.department_id)
@@ -386,7 +385,9 @@ def signup(db, payload, settings):
     user = User(email=payload.email, name=payload.name, password_hash=hash_password(payload.password),
                 identity=payload.identity, department_id=payload.department_id,
                 grade=payload.grade if payload.identity == "student" else None, role="member",
-                email_verified=False, consent_at=utc_now(), privacy_version=privacy.version)
+                email_verified=False, consent_at=utc_now(), privacy_version=privacy.version,
+                locale=payload.locale, privacy_locale=payload.locale,
+                grade_confirmed_year=academic_year())
     try:
         db.add(user)
         db.flush()
@@ -514,7 +515,11 @@ def notify_event_registrants(db, event, subject, body):
     emails = db.scalars(select(User.email).join(Registration, Registration.user_id == User.id)
                        .where(Registration.event_id == event.id, Registration.status.in_(("registered", "waitlisted")))).all()
     for email in emails:
-        queue_email(db, email, subject, body)
+        user = db.scalar(select(User).where(User.email == email))
+        if user.locale == "en":
+            queue_email(db, email, f"Event cancelled: {event.name}", f"Event cancelled.\nCancellation reason: {event.cancellation_reason}")
+        else:
+            queue_email(db, email, subject, body)
 
 
 # F02: only these changes notify registrants, labelled as people read them.
@@ -538,7 +543,7 @@ def edit_event(db, event_id, user_id, payload):
                   contact_information=event.contact_information, start_time=as_utc(event.starts_at),
                   end_time=as_utc(event.ends_at), registration_start=as_utc(event.registration_opens_at),
                   registration_deadline=as_utc(event.registration_closes_at), capacity=event.capacity,
-                  unit_id=event.unit_id, notes=event.notes, waitlist_enabled=event.waitlist_enabled,
+                  unit_id=event.unit_id, notes=event.notes, latitude=event.latitude, longitude=event.longitude, waitlist_enabled=event.waitlist_enabled,
                   waitlist_capacity=event.waitlist_capacity, eligibility_identities=event.eligibility_identities,
                   eligibility_department_ids=event.eligibility_department_ids, eligibility_grades=event.eligibility_grades)
     changes = payload.model_dump(exclude_unset=True)
@@ -578,6 +583,7 @@ def edit_event(db, event_id, user_id, payload):
     mapping = {"type": "category", "start_time": "starts_at", "end_time": "ends_at",
                "registration_start": "registration_opens_at", "registration_deadline": "registration_closes_at"}
     differences = []
+    differences_en = []
     for key, value in changes.items():
         attr = mapping.get(key, key)
         if isinstance(value, datetime):
@@ -585,11 +591,15 @@ def edit_event(db, event_id, user_id, payload):
         before = getattr(event, attr)
         if before != value and key in CHANGE_LABELS:
             differences.append(f"{CHANGE_LABELS[key]}：{change_display(before)} → {change_display(value)}")
+            label = {"start_time": "Start time", "end_time": "End time", "location": "Location", "notes": "Notes"}[key]
+            differences_en.append(f"{label}: {change_display(before) if before else 'None'} → {change_display(value) if value else 'None'}")
         setattr(event, attr, value)
     if differences:
         event.notification_revision += 1
-        r3.notify_event_change(db, event, differences, any(x.startswith(("開始時間：", "結束時間：", "地點：")) for x in differences))
+        r3.notify_event_change(db, event, differences, any(x.startswith(("開始時間：", "結束時間：", "地點：")) for x in differences), differences_en)
     r3.refresh_request_deadlines(db, event)
+    from .r4 import refresh_follow_schedule
+    refresh_follow_schedule(db, event)
     db.flush()
     if old_capacity is not None and (event.capacity is None or event.capacity > old_capacity):
         r3.promote(db, event)
@@ -607,6 +617,8 @@ def cancel_event(db, event_id, user_id, reason):
     event.cancelled_at = utc_now()
     r3.audit(db, user_id, "event.cancel", event_id, reason=reason)
     notify_event_registrants(db, event, f"活動取消：{event.name}", f"活動已取消。\n取消原因：{reason}")
+    from .r4 import notify_followers
+    notify_followers(db, event, cancelled=True)
     r3.close_requests_for_cancelled_event(db,event)
     db.commit()
     return event_view(db, event, db.get(User, user_id))

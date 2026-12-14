@@ -7,6 +7,7 @@ from app.config import Settings
 from app.database import build_database
 from app.operations import process_mail, restore_to_empty_database, run_backup, run_daily_backup
 from app.r3 import process_scheduled
+from app.r4 import process_follows
 
 
 def main():
@@ -32,6 +33,7 @@ def main():
             return
         while True:
             process_scheduled(sessions, settings)
+            process_follows(sessions, settings)
             run_daily_backup(sessions, settings)
             process_mail(sessions, settings)
             if args.once:

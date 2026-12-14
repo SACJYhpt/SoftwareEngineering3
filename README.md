@@ -1,7 +1,7 @@
 # 海大活動報名系統
 
 軟體工程期末專案。前端 Vue 3 + Vite，後端 FastAPI + SQLAlchemy，資料庫 MySQL（本機開發可用 SQLite）。
-需求以《軟體需求文件 (SRD)》為準；此分支完成 **MVP** 與 **R2**（前端與後端）。R3 尚未開始。
+需求以 [SRD v0.8](docs/SRD-v0_8.md) 與 [SDD v0.4](docs/SDD-v0_4.md) 為準；此分支保留團隊 **MVP、R2、R3**，並修正 **R4 後端**契約。R4 後端已完成本機驗證，狀態、API 與資料庫升級見 [R4 交接](backend/docs/R4-handoff.md)。
 
 | 資料夾 | 內容 |
 |---|---|
@@ -104,7 +104,7 @@ cd backend
 venv\Scripts\python.exe -m pytest -q
 ```
 
-預期結果：`209 passed, 1 skipped`。被略過的是 MySQL 併發測試，要先設定 `MYSQL_TEST_URL` 才會執行（見 backend/README.md）。
+未設定 `MYSQL_TEST_URL` 時略過 MySQL 併發測試；其餘測試應全部通過。R4 驗收與環境限制見 [R4 交接](backend/docs/R4-handoff.md)。
 
 - `tests/test_srd_mvp_acceptance.py`：依 SRD 的 MVP 測試方法逐條撰寫，測試名稱帶故事代號。
 - `tests/test_r2.py`、`tests/test_my_events.py`、`tests/test_operations.py`：R2 後端功能、個人活動、寄信與備份。
@@ -156,7 +156,7 @@ npm run build
 
 ## 已知限制
 
-- R3（候補、資格、撞期、報到、截止後取消申請等）尚未實作。
-- 尚無自動 migration；用全新資料庫測試。團隊既有資料由資料庫負責人安排升級，變更清單見 R2 交接文件。
+- R4 前端頁面與完整介面翻譯須串接 R4 API，前端目錄保留團隊版本。
+- R3 升級 R4 可使用 `backend/migrate_r4.py`；更舊的資料庫先依 R2／R3 交接升級。團隊資料庫由負責人執行，應用程式不會自行改表。
 - 正式 SMTP、MySQL 驗收、HTTPS、部署、跨瀏覽器（NFR-04-01、NFR-05-01）與易用性測試（NFR-03-02）要在部署環境另外進行。
 - `init_data.py --demo` 建立的個資告知、主辦規範與常見問題是開發草案，正式上線前須由團隊確認內容後在 `/admin` 發布。
