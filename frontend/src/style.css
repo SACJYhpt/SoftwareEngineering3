@@ -264,3 +264,11 @@ textarea {
 .page-head h1 {
   margin: 0;
 }
+
+/* B16: longer English labels */
+html[lang="en"] .btn, html[lang="en"] .nav-link { white-space: normal; overflow-wrap: anywhere; }
+html[lang="en"] .field, html[lang="en"] .panel, html[lang="en"] .nav-actions { min-width: 0; max-width: 100%; }
+html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea { max-width: 100%; box-sizing: border-box; }
+html[lang="en"] .table-wrap { max-width: 100%; overflow-x: auto; }
+html[lang="en"] .table th { white-space: normal; }
+@media(max-width: 480px){html[lang="en"] .navbar{position:static} html[lang="en"] .nav-actions{flex-wrap:wrap} html[lang="en"] .filter-row>*{min-width:0;max-width:100%}}

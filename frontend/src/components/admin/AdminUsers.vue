@@ -3,30 +3,30 @@
         <!-- 依姓名、Email、系所搜尋，可再依單位與角色篩選 (ER-US-I01、I12) -->
         <form class="panel search" @submit.prevent="search(1)">
             <label class="grow">
-                關鍵字
+                {{ $t('m_2990e991a238') }}
                 <input v-model.trim="filters.q" type="search" maxlength="200" placeholder="姓名、Email 或系所 (可部分比對)" />
             </label>
             <label>
-                單位
+                {{ $t('m_4ce0ee8cc0b2') }}
                 <select v-model="filters.unit_id">
-                    <option value="">全部單位</option>
+                    <option value="">{{ $t('m_12558bf4bf6f') }}</option>
                     <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}{{ unit.is_active ? '' : '（停用）' }}</option>
                 </select>
             </label>
             <label>
-                角色
+                {{ $t('m_6b26695e4dce') }}
                 <select v-model="filters.role">
-                    <option value="">全部角色</option>
-                    <option v-for="(label, key) in ROLE_LABELS" :key="key" :value="key">{{ label }}</option>
+                    <option value="">{{ $t('m_9adaf88c6d2c') }}</option>
+                    <option v-for="(label, key) in ROLE_LABELS" :key="key" :value="key">{{ $tr(label) }}</option>
                 </select>
             </label>
-            <button class="btn" type="submit">搜尋</button>
+            <button class="btn" type="submit">{{ $t('m_0a4379b26417') }}</button>
         </form>
 
-        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ message.text }}</p>
+        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
         <!-- The table stays on screen while it refreshes after a change, so the page does not jump. -->
-        <p v-if="loading && !loaded" class="muted">載入中…</p>
-        <p v-else-if="error" class="alert alert-error">{{ error }}</p>
+        <p v-if="loading && !loaded" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
+        <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <p v-else-if="!loaded" class="muted empty">
             請輸入條件或直接點擊「搜尋」查詢使用者（每次查詢皆會寫入系統稽核紀錄）。
         </p>
@@ -35,7 +35,7 @@
             <div :class="['table-wrap', { refreshing: loading }]">
                 <table class="table users">
                     <thead>
-                        <tr><th>姓名</th><th>Email</th><th>身分別</th><th>系所／單位</th><th>角色</th><th class="units-col">管理的單位 (ER-US-I02)</th></tr>
+                        <tr><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_6b26695e4dce') }}</th><th class="units-col">管理的單位 (ER-US-I02)</th></tr>
                     </thead>
                     <tbody>
                         <tr v-for="user in result.items" :key="user.id">
@@ -80,9 +80,9 @@
                 </table>
             </div>
             <div class="pager">
-                <button class="btn btn-outline btn-small" :disabled="page <= 1" @click="search(page - 1)">上一頁</button>
+                <button class="btn btn-outline btn-small" :disabled="page <= 1" @click="search(page - 1)">{{ $t('m_d1bf40b0d2ce') }}</button>
                 <span>第 {{ page }} / {{ pages }} 頁</span>
-                <button class="btn btn-outline btn-small" :disabled="page >= pages" @click="search(page + 1)">下一頁</button>
+                <button class="btn btn-outline btn-small" :disabled="page >= pages" @click="search(page + 1)">{{ $t('m_d44baa5198d4') }}</button>
             </div>
         </template>
 

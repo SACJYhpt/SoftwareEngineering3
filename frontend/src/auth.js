@@ -2,6 +2,7 @@
 // shared computer drops the token; logout also revokes it on the server.
 import { computed, reactive } from 'vue'
 import { request } from './api'
+import { applyLocale, guestLocale } from './i18n'
 
 const KEY = 'ntou-events-session'
 
@@ -14,8 +15,9 @@ function load() {
 }
 
 export const auth = reactive(load())
+if(auth.user?.locale) applyLocale(auth.user.locale)
 
-function save() {
+export function save() {
   try {
     sessionStorage.setItem(KEY, JSON.stringify({ token: auth.token, user: auth.user }))
   } catch {
@@ -23,9 +25,12 @@ function save() {
   }
 }
 
-export function clearSession() {
+export function clearSession(broadcast = true) {
+  const id = auth.user?.id
+  if (broadcast && id != null) { try { localStorage.setItem("ntou-logout", JSON.stringify({id, at: Date.now()})) } catch {} }
   auth.token = null
   auth.user = null
+  applyLocale(guestLocale())
   try {
     sessionStorage.removeItem(KEY)
   } catch {
@@ -41,6 +46,7 @@ export async function login(email, password) {
   const result = await request('/auth/login', { method: 'POST', body: { email, password }, withAuth: false })
   auth.token = result.access_token
   auth.user = result.user
+  applyLocale(auth.user?.locale || guestLocale())
   save()
   return result.user
 }
@@ -60,3 +66,9 @@ export async function refreshUser() {
   save()
   return auth.user
 }
+
+export function replaceToken(token) { auth.token = token; save() }
+
+if (typeof window !== 'undefined') window.addEventListener('storage', e => {
+  if (e.key === 'ntou-logout' && e.newValue) { try { if (auth.user?.id === JSON.parse(e.newValue).id) clearSession(false) } catch {} }
+})

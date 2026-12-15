@@ -10,17 +10,18 @@
         <p v-if="current" class="muted">目前為第 {{ current.version }} 版，發布於 {{ formatDateTime(current.published_at) }}。</p>
         <p v-else-if="!loading" class="alert alert-info">尚未發布。{{ KINDS[kind].missing }}</p>
         <div class="field">
-            <label for="content" class="required">內容</label>
+            <label for="content" class="required">{{ $t('m_fe55710fbdb0') }}</label>
             <textarea id="content" v-model="content" rows="14"></textarea>
         </div>
-        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ message.text }}</p>
-        <button class="btn" type="button" :disabled="busy || !content.trim() || unchanged" @click="publish">
-            {{ busy ? '發布中…' : '發布為新版本' }}
+        <div v-if="kind!=='organizer'" class="field"><label for="english" class="required">{{ tr('英文內容') }}</label><textarea id="english" v-model="english" rows="14" required /></div><p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
+        <p v-if="kind!=='organizer' && !localizedBackend" class="alert alert-info">{{ tr('英文文件發布尚待後端支援') }}</p><button class="btn" type="button" :disabled="busy || (kind!=='organizer' && !localizedBackend) || !content.trim() || (kind!=='organizer' && !english.trim()) || unchanged" @click="publish">
+            {{ busy ? $t('m_2be42d456516') : $t('m_b2fb5e79c703') }}
         </button>
     </section>
 </template>
 
 <script setup>
+import {tr, localizedBackend} from '../../i18n'
     import { computed, ref, watch } from 'vue'
     import { request } from '../../api'
     import { formatDateTime } from '../../format'
@@ -36,18 +37,21 @@
     const kind = ref('privacy')
     const current = ref(null)
     const content = ref('')
+    const english = ref('')
     const loading = ref(true)
     const busy = ref(false)
     const message = ref(null)
 
-    const unchanged = computed(() => current.value && current.value.content === content.value.trim())
+    const unchanged = computed(() => current.value && current.value.content === content.value.trim() && (kind.value==='organizer' || current.value.content_en===english.value.trim()))
 
     async function load() {
         loading.value = true
+        english.value = ''
         message.value = null
         try {
             current.value = await request(KINDS[kind.value].path, { withAuth: false })
             content.value = current.value.content
+            english.value = current.value.content_en || ''
         } catch (e) {
             current.value = null
             content.value = ''
@@ -58,10 +62,11 @@
     }
 
     async function publish() {
+        if(kind.value!=='organizer' && (!localizedBackend || !english.value.trim())) return
         if (!window.confirm(`確定要發布新版「${KINDS[kind.value].label}」嗎？`)) return
         busy.value = true
         try {
-            const result = await request(`/admin/documents/${kind.value}`, { method: 'POST', body: { content: content.value } })
+            const result = await request(`/admin/documents/${kind.value}`, { method: 'POST', body: { content: content.value, ...(kind.value==='organizer'?{}:{content_en:english.value}) } })
             await load() // clears the message, so set it afterwards
             message.value = { ok: true, text: `已發布第 ${result.version} 版。` }
         } catch (e) {

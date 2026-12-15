@@ -1,86 +1,89 @@
 <template>
-    <main class="page narrow">
+    <main class="page narrow"><LanguageSwitch />
         <div v-if="registeredEmail" class="panel">
-            <h1>註冊成功</h1>
-            <p class="alert alert-ok">驗證信已寄到 <strong>{{ registeredEmail }}</strong>，請在 24 小時內開啟信中的連結完成驗證，之後才能登入。</p>
-            <ResendVerification :email="registeredEmail" prompt="沒有收到驗證信？" />
-            <router-link to="/login" class="btn btn-large">前往登入</router-link>
+            <h1>{{ $t('m_f66867062d2b') }}</h1>
+            <p class="alert alert-ok">{{ $t('m_244b48cb943d') }} <strong>{{ registeredEmail }}</strong>{{ $t('m_6b63686a138c') }}</p>
+            <ResendVerification :email="registeredEmail" :prompt="$t('m_856eebfba91c')" />
+            <router-link to="/login" class="btn btn-large">{{ $t('m_8c61cde6ac33') }}</router-link>
         </div>
 
         <form v-else class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>建立帳號</h1>
-            <p class="muted">只接受學校信箱。註冊後須完成信箱驗證才能登入。<router-link to="/faq">常見問題</router-link></p>
+            <h1>{{ $t('m_ae6d6115c326') }}</h1>
+            <p class="muted">{{ $t('m_90661bb0b1ab') }}<router-link to="/faq">{{ $t('m_1b3b6e16ee58') }}</router-link></p>
 
             <div :class="['field', { invalid: errors.email }]">
-                <label for="email" class="required">學校信箱</label>
+                <label for="email" class="required">{{ $t('m_42b4f441662a') }}</label>
                 <input id="email" v-model.trim="form.email" type="email" autocomplete="email" />
-                <span v-if="errors.email" class="error">{{ errors.email }}</span>
+                <span v-if="errors.email" class="error">{{ $tr(errors.email) }}</span>
             </div>
             <div :class="['field', { invalid: errors.name }]">
-                <label for="name" class="required">姓名</label>
+                <label for="name" class="required">{{ $t('m_be4c2616b177') }}</label>
                 <input id="name" v-model.trim="form.name" maxlength="100" autocomplete="name" />
-                <span v-if="errors.name" class="error">{{ errors.name }}</span>
+                <span v-if="errors.name" class="error">{{ $tr(errors.name) }}</span>
             </div>
             <div :class="['field', { invalid: errors.identity }]">
-                <label for="identity" class="required">身分別</label>
+                <label for="identity" class="required">{{ $t('m_41ffd283547a') }}</label>
                 <select id="identity" v-model="form.identity">
-                    <option disabled value="">請選擇</option>
-                    <option v-for="(label, key) in IDENTITY_LABELS" :key="key" :value="key">{{ label }}</option>
+                    <option disabled value="">{{ $t('m_9d72e0df80ca') }}</option>
+                    <option v-for="(label, key) in IDENTITY_LABELS" :key="key" :value="key">{{ $tr(label) }}</option>
                 </select>
-                <span class="hint">身分別註冊後無法自行修改，請確認選擇正確；如需更正請聯絡系統管理員。</span>
-                <span v-if="errors.identity" class="error">{{ errors.identity }}</span>
+                <span class="hint">{{ $t('m_4a3e10f79b2c') }}</span>
+                <span v-if="errors.identity" class="error">{{ $tr(errors.identity) }}</span>
             </div>
             <!-- 學生與教師選系所；行政人員選行政單位 -->
             <div :class="['field', { invalid: errors.department_id }]">
-                <label for="department" class="required">{{ unitLabel }}</label>
+                <label for="department" class="required">{{ $tr(unitLabel) }}</label>
                 <select id="department" v-model="form.department_id" :disabled="!form.identity">
-                    <option disabled value="">{{ form.identity ? '請選擇' : '請先選擇身分別' }}</option>
+                    <option disabled value="">{{ form.identity ? $t('m_9d72e0df80ca') : $t('m_dc0564c85845') }}</option>
                     <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
                 </select>
-                <span v-if="errors.department_id" class="error">{{ errors.department_id }}</span>
+                <span v-if="errors.department_id" class="error">{{ $tr(errors.department_id) }}</span>
             </div>
             <div v-if="form.identity === 'student'" :class="['field', { invalid: errors.grade }]">
-                <label for="grade" class="required">年級</label>
+                <label for="grade" class="required">{{ $t('m_e5709b804ec9') }}</label>
                 <select id="grade" v-model="form.grade">
-                    <option disabled value="">請選擇</option>
-                    <option v-for="grade in GRADES" :key="grade.value" :value="grade.value">{{ grade.label }}</option>
+                    <option disabled value="">{{ $t('m_9d72e0df80ca') }}</option>
+                    <option v-for="grade in GRADES" :key="grade.value" :value="grade.value">{{ $tr(grade.label) }}</option>
                 </select>
-                <span class="hint">延修生請選大學部 4 年級或研究所 2 年級。</span>
-                <span v-if="errors.grade" class="error">{{ errors.grade }}</span>
+                <span class="hint">{{ $t('m_30a919208e7d') }}</span>
+                <span v-if="errors.grade" class="error">{{ $tr(errors.grade) }}</span>
             </div>
             <div :class="['field', { invalid: errors.password }]">
-                <label for="password" class="required">密碼</label>
+                <label for="password" class="required">{{ $t('m_6e25cb2224f0') }}</label>
                 <input id="password" v-model="form.password" type="password" autocomplete="new-password" />
-                <span class="hint">至少 8 碼，且須同時包含英文字母與數字。</span>
-                <span v-if="errors.password" class="error">{{ errors.password }}</span>
+                <span class="hint">{{ $t('m_eb902b5263d8') }}</span>
+                <span v-if="errors.password" class="error">{{ $tr(errors.password) }}</span>
             </div>
             <div :class="['field', { invalid: errors.confirm }]">
-                <label for="confirm" class="required">確認密碼</label>
+                <label for="confirm" class="required">{{ $t('m_9bd296c9d1c3') }}</label>
                 <input id="confirm" v-model="confirm" type="password" autocomplete="new-password" />
-                <span v-if="errors.confirm" class="error">{{ errors.confirm }}</span>
+                <span v-if="errors.confirm" class="error">{{ $tr(errors.confirm) }}</span>
             </div>
 
             <!-- 個資蒐集告知與同意，送出時附上告知版本 (ER-US-A02) -->
             <section :class="['notice', { invalid: errors.consent }]">
-                <h2>個人資料蒐集告知<span v-if="notice">（第 {{ notice.version }} 版）</span></h2>
-                <p v-if="noticeError" class="alert alert-error">{{ noticeError }}</p>
+                <h2>{{ $t('m_ab68457705e8') }}<span v-if="notice">（第 {{ notice.version }} 版）</span></h2>
+                <p v-if="locale==='en'">{{ tr('以中文版為準') }} <span v-if="notice && notice.locale!=='en'">{{ tr('英文內容尚未由後端提供') }}</span></p><p v-if="noticeError" class="alert alert-error">{{ $tr(noticeError) }}</p>
                 <div v-else-if="notice" class="notice-text">{{ notice.content }}</div>
                 <label class="consent">
                     <input v-model="form.consent" type="checkbox" :disabled="!notice" />
-                    我已閱讀並同意上述個人資料蒐集告知事項
+                    {{ $t('m_1b467bdfd37a') }}
                 </label>
-                <span v-if="errors.consent" class="error">{{ errors.consent }}</span>
+                <span v-if="errors.consent" class="error">{{ $tr(errors.consent) }}</span>
             </section>
 
-            <div v-if="formError" class="alert alert-error" role="alert">{{ formError }}</div>
-            <button class="btn btn-large" type="submit" :disabled="submitting || !notice">{{ submitting ? '註冊中…' : '註冊' }}</button>
-            <p class="muted note">已經有帳號？<router-link to="/login">前往登入</router-link></p>
+            <div v-if="formError" class="alert alert-error" role="alert">{{ $tr(formError) }}</div>
+            <button class="btn btn-large" type="submit" :disabled="submitting || !notice">{{ submitting ? $t('m_4a867f4f6dad') : $t('m_0fae77122940') }}</button>
+            <p class="muted note">{{ $t('m_345499ea22e7') }}<router-link to="/login">{{ $t('m_8c61cde6ac33') }}</router-link></p>
         </form>
     </main>
 </template>
 
 <script setup>
+import LanguageSwitch from '../components/LanguageSwitch.vue'
+
     import { computed, onMounted, reactive, ref, watch } from 'vue'
+    import { locale, tr, localizedBackend } from '../i18n'
     import { request } from '../api'
     import { GRADES, IDENTITY_LABELS } from '../format'
     import ResendVerification from '../components/ResendVerification.vue'
@@ -138,12 +141,14 @@
         DEPARTMENT_INVALID: 'department_id', PRIVACY_CONSENT_REQUIRED: 'consent',
     }
 
+    let noticeSequence=0
     async function loadNotice() {
+        const id=++noticeSequence
         try {
-            notice.value = await request('/privacy-notice', { withAuth: false })
+            const data = await request('/privacy-notice?locale='+encodeURIComponent(locale.value), { withAuth: false }); if(id!==noticeSequence)return; notice.value=data
             noticeError.value = ''
         } catch (e) {
-            noticeError.value = '無法載入個資告知事項：' + e.message
+            if(id===noticeSequence) noticeError.value = '無法載入個資告知事項：' + e.message
         }
     }
 
@@ -161,7 +166,7 @@
                     email: form.email, name: form.name, identity: form.identity,
                     department_id: Number(form.department_id),
                     grade: form.identity === 'student' ? Number(form.grade) : null,
-                    password: form.password, consent: form.consent, privacy_version: notice.value.version,
+                    ...(localizedBackend ? { locale: locale.value } : {}), password: form.password, consent: form.consent, privacy_version: notice.value.version,
                 },
             })
             registeredEmail.value = form.email.toLowerCase()
@@ -179,6 +184,7 @@
         }
     }
 
+    watch(locale, () => { form.consent=false; notice.value=null; loadNotice() })
     onMounted(() => {
         loadNotice()
         loadUnits()

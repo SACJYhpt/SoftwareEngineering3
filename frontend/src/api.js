@@ -1,12 +1,13 @@
 // Thin wrapper around fetch for the FastAPI backend.
 // Business errors arrive as {detail: {code, message, ...}}; validation errors as {detail: [{loc, msg}]}.
 import { auth, clearSession } from './auth'
+import { errorText, tr } from './i18n'
 
 const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 export class ApiError extends Error {
   constructor(status, code, message, fieldErrors = {}, detail = {}) {
-    super(message)
+    super(errorText(code, message))
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
@@ -40,7 +41,7 @@ function toApiError(status, body) {
     for (const item of detail) {
       const known = VALIDATION_MESSAGES.find(([text]) => String(item.msg).includes(text))
       const field = known ? known[1] : item.loc && item.loc[1]
-      fieldErrors[field || '_form'] = known ? known[2] : '此欄位格式不正確'
+      fieldErrors[field || '_form'] = tr(known ? known[2] : '此欄位格式不正確')
     }
     const first = Object.values(fieldErrors)[0]
     return new ApiError(status, 'VALIDATION_ERROR', first || '輸入資料有誤，請檢查標示的欄位', fieldErrors)
@@ -63,6 +64,11 @@ async function send(path, { method = 'GET', body, withAuth = true }) {
 // caller marked the read as public (guestRetry), so it can be repeated as a guest.
 async function failure(response, options) {
   const error = toApiError(response.status, await response.json().catch(() => null))
+  if (error.code === 'SESSION_IDLE_TIMEOUT') {
+    clearSession()
+    window.dispatchEvent(new Event('ntou-idle-timeout'))
+    throw error
+  }
   if (error.code === 'INVALID_TOKEN') {
     clearSession()
     if (options.guestRetry && (options.method || 'GET') === 'GET' && options.withAuth !== false) return

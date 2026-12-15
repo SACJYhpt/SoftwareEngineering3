@@ -5,8 +5,8 @@
             <div class="card-cover" aria-hidden="true">{{ event.type }}</div>
             <div class="card-content">
                 <div class="card-top">
-                    <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ event.status }}</span>
-                    <span v-if="event.my_registration_status === '已報名'" class="badge badge-ok">已報名</span>
+                    <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span>
+                    <span v-if="event.my_registration_status === '已報名'" class="badge badge-ok">{{ $t('m_d365ca50adb6') }}</span>
                 </div>
                 <h3 class="card-title">{{ event.name }}</h3>
                 <p class="card-info">📅 {{ formatDateTime(event.start_time) }}</p>

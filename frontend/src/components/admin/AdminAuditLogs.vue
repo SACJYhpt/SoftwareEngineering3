@@ -27,8 +27,8 @@
             <label>
                 操作類型
                 <select id="audit-action" v-model="filters.action">
-                    <option value="">全部類型</option>
-                    <option v-for="(label, key) in ACTION_LABELS" :key="key" :value="key">{{ label }}</option>
+                    <option value="">{{ $t('m_e60f5834f6e8') }}</option>
+                    <option v-for="(label, key) in ACTION_LABELS" :key="key" :value="key">{{ $tr(label) }}</option>
                 </select>
             </label>
             <div class="filter-actions">
@@ -41,14 +41,14 @@
                     重設篩選
                 </button>
                 <button class="btn btn-outline btn-small" type="button" :disabled="loading" @click="loadInitial">
-                    {{ loading ? '載入中…' : '重新整理' }}
+                    {{ loading ? $t('m_c38b87dd6ecf') : $t('m_5387b55bb903') }}
                 </button>
             </div>
         </form>
 
         <p v-if="dateRangeError" class="alert alert-error" role="alert">{{ dateRangeError }}</p>
-        <p v-if="loading && !loaded" class="muted">載入中…</p>
-        <p v-else-if="error" class="alert alert-error" role="alert">{{ error }}</p>
+        <p v-if="loading && !loaded" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
+        <p v-else-if="error" class="alert alert-error" role="alert">{{ $tr(error) }}</p>
         <template v-else>
             <p
                 v-if="hasActiveFilters && hasMoreFromServer"
@@ -73,7 +73,7 @@
                     :disabled="loadingMore"
                     @click="loadMore"
                 >
-                    {{ loadingMore ? '載入中…' : '載入更早紀錄' }}
+                    {{ loadingMore ? $t('m_c38b87dd6ecf') : '載入更早紀錄' }}
                 </button>
             </div>
 
@@ -107,11 +107,11 @@
 
             <div class="pager">
                 <button class="btn btn-outline btn-small" type="button" :disabled="page <= 1" @click="page -= 1">
-                    上一頁
+                    {{ $t('m_d1bf40b0d2ce') }}
                 </button>
                 <span>第 {{ page }} / {{ pages }} 頁</span>
                 <button class="btn btn-outline btn-small" type="button" :disabled="page >= pages" @click="page += 1">
-                    下一頁
+                    {{ $t('m_d44baa5198d4') }}
                 </button>
             </div>
         </template>

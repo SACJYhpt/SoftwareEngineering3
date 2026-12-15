@@ -1,8 +1,8 @@
 <template>
     <main class="page">
-        <router-link to="/manage" class="back-link">← 返回活動管理</router-link>
-        <p v-if="loading" class="muted">載入中…</p>
-        <p v-else-if="error" class="alert alert-error">{{ error }}</p>
+        <router-link to="/manage" class="back-link">{{ $t('m_b6f39fd9162f') }}</router-link>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
+        <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <!-- 正式報名名單，依報名時間排序；只有活動所屬單位的管理者能查看 (ER-US-G01) -->
         <template v-else>
             <div class="page-head">
@@ -14,14 +14,14 @@
                         class="btn btn-small"
                         :to="`/manage/events/${route.params.id}/check-in`"
                     >
-                        報到
+                        {{ $t('m_1d117e9eea3f') }}
                     </router-link>
                     <router-link
                         v-if="event.status === '已結束'"
                         class="btn btn-small"
                         :to="`/manage/events/${route.params.id}/attendance`"
                     >
-                        出席名單
+                        {{ $t('m_e60bdd7119c2') }}
                     </router-link>
                     <button
                         class="btn btn-outline btn-small"
@@ -42,7 +42,7 @@
             <div v-if="roster.registrations.length" class="table-wrap">
                 <table class="table">
                     <thead>
-                        <tr><th>#</th><th>姓名</th><th>Email</th><th>身分別</th><th>系所／單位</th><th>年級</th><th>報名時間</th><th>操作</th></tr>
+                        <tr><th>#</th><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_e5709b804ec9') }}</th><th>報名時間</th><th>{{ $t('m_f3ea6d345e2a') }}</th></tr>
                     </thead>
                     <tbody>
                         <tr v-for="(person, index) in roster.registrations" :key="person.registration_id">
@@ -62,7 +62,7 @@
                 <h2>候補名單</h2>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th>順位</th><th>姓名</th><th>Email</th><th>身分別</th><th>系所／單位</th><th>年級</th><th>候補時間</th><th>操作</th></tr></thead>
+                        <thead><tr><th>順位</th><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_e5709b804ec9') }}</th><th>候補時間</th><th>{{ $t('m_f3ea6d345e2a') }}</th></tr></thead>
                         <tbody>
                             <tr v-for="(person, index) in roster.waitlist" :key="person.registration_id">
                                 <td>{{ person.waitlist_position ?? index + 1 }}</td>
@@ -85,7 +85,7 @@
                     </label>
                     <p v-if="removeError" class="alert alert-error">{{ removeError }}</p>
                     <div class="dialog-actions">
-                        <button class="btn btn-outline" type="button" :disabled="removing" @click="removeTarget = null">返回</button>
+                        <button class="btn btn-outline" type="button" :disabled="removing" @click="removeTarget = null">{{ $t('m_11d024154013') }}</button>
                         <button class="btn btn-danger" type="button" :disabled="removing || !removeReason.trim()" @click="confirmRemove">
                             {{ removing ? '處理中…' : '確認移出' }}
                         </button>

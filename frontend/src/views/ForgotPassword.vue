@@ -1,16 +1,16 @@
 <template>
     <main class="page narrow">
         <form class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>忘記密碼</h1>
+            <h1>{{ $t('m_e10e46248058') }}</h1>
             <p class="muted">輸入註冊時的學校信箱。若帳號存在，系統會寄出 1 小時內有效、只能使用一次的重設連結。</p>
             <div :class="['field', { invalid: error }]">
-                <label for="email" class="required">學校信箱</label>
+                <label for="email" class="required">{{ $t('m_42b4f441662a') }}</label>
                 <input id="email" v-model.trim="email" type="email" autocomplete="email" />
             </div>
             <p v-if="sent" class="alert alert-ok" role="status">若此信箱已註冊，重設連結已寄出，請查看學校信箱。</p>
-            <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
+            <p v-if="error" class="alert alert-error" role="alert">{{ $tr(error) }}</p>
             <button class="btn btn-large" type="submit" :disabled="busy">{{ busy ? '送出中…' : '寄送重設連結' }}</button>
-            <p class="note"><router-link to="/login">返回登入</router-link></p>
+            <p class="note"><router-link to="/login">{{ $t('m_d5ae1538060f') }}</router-link></p>
         </form>
     </main>
 </template>

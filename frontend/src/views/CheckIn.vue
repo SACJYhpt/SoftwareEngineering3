@@ -1,11 +1,11 @@
 <template>
     <main class="page checkin-page">
         <div class="top-nav">
-            <router-link to="/manage" class="back-link">← 返回活動管理</router-link>
+            <router-link to="/manage" class="back-link">{{ $t('m_b6f39fd9162f') }}</router-link>
             <router-link :to="`/manage/events/${route.params.id}/registrations`" class="back-link">完整名單</router-link>
         </div>
 
-        <p v-if="loading" class="muted">載入中…</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <p v-else-if="loadError" class="alert alert-error" role="alert">{{ loadError }}</p>
 
         <!-- 現場搜尋正式名單並手動報到 (ER-US-G04) -->
@@ -37,7 +37,7 @@
                         autocomplete="off"
                     />
                     <button class="btn" type="submit" :disabled="searching">
-                        {{ searching ? '搜尋中…' : '搜尋' }}
+                        {{ searching ? '搜尋中…' : $t('m_0a4379b26417') }}
                     </button>
                     <button
                         v-if="query || activeQuery"
@@ -46,7 +46,7 @@
                         :disabled="searching"
                         @click="clearSearch"
                     >
-                        清除
+                        {{ $t('m_7b15e5e8e7bd') }}
                     </button>
                 </div>
                 <p class="muted hint">僅搜尋本活動正式報名者（不含候補）。請點選核對後再按下「確認報到」。</p>

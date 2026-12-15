@@ -13,11 +13,11 @@
             <!-- 步驟一：填寫新身分別、所屬單位與年級 -->
             <form v-if="step === 'edit'" @submit.prevent="proceedToConfirm">
                 <div class="field">
-                    <label for="correct-identity" class="required">身分別</label>
+                    <label for="correct-identity" class="required">{{ $t('m_41ffd283547a') }}</label>
                     <select id="correct-identity" ref="identitySelect" v-model="form.identity" :disabled="submitting">
-                        <option value="student">學生</option>
-                        <option value="teacher">教師</option>
-                        <option value="staff">行政人員</option>
+                        <option value="student">{{ $t('m_5dae0412916e') }}</option>
+                        <option value="teacher">{{ $t('m_00034f2a3b00') }}</option>
+                        <option value="staff">{{ $t('m_70631896b9bd') }}</option>
                     </select>
                 </div>
 
@@ -39,7 +39,7 @@
                 </div>
 
                 <div v-if="form.identity === 'student'" class="field">
-                    <label for="correct-grade" class="required">年級</label>
+                    <label for="correct-grade" class="required">{{ $t('m_e5709b804ec9') }}</label>
                     <select id="correct-grade" v-model="form.grade" :disabled="submitting">
                         <option value="">請選擇年級…</option>
                         <option v-for="item in GRADES" :key="item.value" :value="String(item.value)">
@@ -50,7 +50,7 @@
 
                 <div class="dialog-actions">
                     <button class="btn btn-outline" type="button" :disabled="submitting" @click="$emit('cancel')">
-                        取消
+                        {{ $t('m_4d0b4688c787') }}
                     </button>
                     <button class="btn" type="submit" data-testid="identity-next-step" :disabled="submitting">
                         下一步：確認變更

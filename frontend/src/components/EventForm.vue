@@ -1,129 +1,130 @@
 <template>
     <!-- Fields shared by the create and edit event pages; the parent owns form, errors and submit. -->
     <fieldset>
-        <legend>基本資訊</legend>
+        <legend>{{ $t('m_415990898886') }}</legend>
         <div :class="['field', { invalid: errors.unit_id }]">
-            <label for="unit" class="required">主辦單位</label>
+            <label for="unit" class="required">{{ $t('m_7c32aa450283') }}</label>
             <select id="unit" v-model="form.unit_id" :disabled="unitLocked">
-                <option disabled value="">請選擇</option>
+                <option disabled value="">{{ $t('m_9d72e0df80ca') }}</option>
                 <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
             </select>
             <span v-if="unitLocked && editing" class="hint">活動建立後不能更改主辦單位。</span>
-            <span v-if="errors.unit_id" class="error">{{ errors.unit_id }}</span>
+            <span v-if="errors.unit_id" class="error">{{ $tr(errors.unit_id) }}</span>
         </div>
         <div :class="['field', { invalid: errors.name }]">
-            <label for="name" class="required">活動名稱</label>
+            <label for="name" class="required">{{ $t('m_91473540276f') }}</label>
             <input id="name" v-model="form.name" maxlength="200" />
-            <span v-if="errors.name" class="error">{{ errors.name }}</span>
+            <span v-if="errors.name" class="error">{{ $tr(errors.name) }}</span>
         </div>
         <div :class="['field', { invalid: errors.type }]">
-            <label for="type" class="required">活動類型</label>
+            <label for="type" class="required">{{ $t('m_c95fdf183d1c') }}</label>
             <select id="type" v-model="form.type">
-                <option disabled value="">請選擇</option>
+                <option disabled value="">{{ $t('m_9d72e0df80ca') }}</option>
                 <option v-for="item in typeOptions" :key="item.name" :value="item.name">{{ item.name }}</option>
             </select>
-            <span v-if="errors.type" class="error">{{ errors.type }}</span>
+            <span v-if="errors.type" class="error">{{ $tr(errors.type) }}</span>
         </div>
         <div :class="['field', { invalid: errors.description }]">
-            <label for="description" class="required">活動描述</label>
+            <label for="description" class="required">{{ $t('m_de66c2052525') }}</label>
             <textarea id="description" v-model="form.description"></textarea>
-            <span v-if="errors.description" class="error">{{ errors.description }}</span>
+            <span v-if="errors.description" class="error">{{ $tr(errors.description) }}</span>
         </div>
     </fieldset>
 
     <fieldset>
-        <legend>時間與地點</legend>
+        <legend>{{ $t('m_909e7d84d232') }}</legend>
         <div class="two-col">
             <div :class="['field', { invalid: errors.start_time }]">
-                <label for="start" class="required">活動開始</label>
+                <label for="start" class="required">{{ $t('m_c7b020b4c2ba') }}</label>
                 <input id="start" v-model="form.start_time" type="datetime-local" />
-                <span v-if="errors.start_time" class="error">{{ errors.start_time }}</span>
+                <span v-if="errors.start_time" class="error">{{ $tr(errors.start_time) }}</span>
             </div>
             <div :class="['field', { invalid: errors.end_time }]">
-                <label for="end" class="required">活動結束</label>
+                <label for="end" class="required">{{ $t('m_2e47538e7454') }}</label>
                 <input id="end" v-model="form.end_time" type="datetime-local" />
-                <span v-if="errors.end_time" class="error">{{ errors.end_time }}</span>
+                <span v-if="errors.end_time" class="error">{{ $tr(errors.end_time) }}</span>
             </div>
         </div>
         <div :class="['field', { invalid: errors.location }]">
-            <label for="location" class="required">地點</label>
+            <label for="location" class="required">{{ $t('m_4260682efe89') }}</label>
             <input id="location" v-model="form.location" maxlength="255" />
-            <span v-if="errors.location" class="error">{{ errors.location }}</span>
+            <MapPicker />
+            <span v-if="errors.location" class="error">{{ $tr(errors.location) }}</span>
         </div>
         <div class="two-col">
             <div :class="['field', { invalid: errors.registration_start }]">
-                <label for="reg-start" class="required">報名開始</label>
+                <label for="reg-start" class="required">{{ $t('m_d662698187cb') }}</label>
                 <input id="reg-start" v-model="form.registration_start" type="datetime-local" />
-                <span v-if="errors.registration_start" class="error">{{ errors.registration_start }}</span>
+                <span v-if="errors.registration_start" class="error">{{ $tr(errors.registration_start) }}</span>
             </div>
             <div :class="['field', { invalid: errors.registration_deadline }]">
-                <label for="reg-end" class="required">報名截止</label>
+                <label for="reg-end" class="required">{{ $t('m_c51792c90611') }}</label>
                 <input id="reg-end" v-model="form.registration_deadline" type="datetime-local" />
                 <span class="hint">截止時間當下起即不可報名，且不可晚於活動開始。</span>
-                <span v-if="errors.registration_deadline" class="error">{{ errors.registration_deadline }}</span>
+                <span v-if="errors.registration_deadline" class="error">{{ $tr(errors.registration_deadline) }}</span>
             </div>
         </div>
     </fieldset>
 
     <fieldset>
-        <legend>報名規則與聯絡</legend>
+        <legend>{{ $t('m_503d8160ac98') }}</legend>
         <div :class="['field', { invalid: errors.capacity }]">
-            <label for="capacity">名額上限</label>
+            <label for="capacity">{{ $t('m_2b4165d3f937') }}</label>
             <input id="capacity" v-model="form.capacity" type="number" min="1" step="1" inputmode="numeric" />
             <span class="hint">{{ editing ? '留空表示不限名額；不可低於目前已報名人數。' : '留空表示不限名額。' }}</span>
-            <span v-if="errors.capacity" class="error">{{ errors.capacity }}</span>
+            <span v-if="errors.capacity" class="error">{{ $tr(errors.capacity) }}</span>
         </div>
         <!-- 候補設定 (ER-US-C07)：不限名額時無法開啟；開啟後預設為名額上限的一半（無條件進位） -->
         <div :class="['field', { invalid: errors.waitlist_enabled }]">
             <label class="checkbox-row" for="waitlist-enabled">
                 <input id="waitlist-enabled" v-model="form.waitlist_enabled" type="checkbox" :disabled="!hasValidCapacity" />
-                <span>開放候補</span>
+                <span>{{ $t('m_b1f7d2a386cc') }}</span>
             </label>
             <span class="hint">
                 {{ hasValidCapacity ? '額滿後開放候補，有人取消時依先到先補自動遞補，不需本人確認。' : '不限名額的活動不會額滿，無法開啟候補。' }}
             </span>
-            <span v-if="errors.waitlist_enabled" class="error">{{ errors.waitlist_enabled }}</span>
+            <span v-if="errors.waitlist_enabled" class="error">{{ $tr(errors.waitlist_enabled) }}</span>
         </div>
         <div v-if="form.waitlist_enabled" :class="['field', { invalid: errors.waitlist_capacity }]">
-            <label for="waitlist-capacity" class="required">候補人數上限</label>
+            <label for="waitlist-capacity" class="required">{{ $t('m_9aa1afb93117') }}</label>
             <input id="waitlist-capacity" v-model="form.waitlist_capacity" type="number" min="1" step="1" inputmode="numeric"
                 @input="onWaitlistCapacityInput" />
             <span class="hint">
                 {{ editing ? '預設為名額上限的一半（無條件進位）；不可低於目前候補人數。' : '預設為名額上限的一半（無條件進位），可調整為其他正整數。' }}
             </span>
-            <span v-if="errors.waitlist_capacity" class="error">{{ errors.waitlist_capacity }}</span>
+            <span v-if="errors.waitlist_capacity" class="error">{{ $tr(errors.waitlist_capacity) }}</span>
         </div>
         <div :class="['field', { invalid: errors.contact_information }]">
-            <label for="contact" class="required">聯絡方式</label>
+            <label for="contact" class="required">{{ $t('m_d7d0ef3dfdea') }}</label>
             <input id="contact" v-model="form.contact_information" maxlength="255" placeholder="例如：活動窗口 Email 或分機" />
-            <span v-if="errors.contact_information" class="error">{{ errors.contact_information }}</span>
+            <span v-if="errors.contact_information" class="error">{{ $tr(errors.contact_information) }}</span>
         </div>
         <div class="field">
-            <label for="notes">注意事項</label>
+            <label for="notes">{{ $t('m_c786dc0438e8') }}</label>
             <textarea id="notes" v-model="form.notes"></textarea>
         </div>
     </fieldset>
 
     <!-- 報名資格限制 (ER-US-C08)：三種條件皆可複選，未設定時所有一般使用者皆可報名 -->
     <fieldset>
-        <legend>報名資格限制</legend>
+        <legend>{{ $t('m_33f43c1365de') }}</legend>
         <p class="hint eligibility-hint">選填。未勾選任何條件表示不限；三種條件可複選，每種條件可選多個值。</p>
 
         <div :class="['field', { invalid: errors.eligibility_identities }]">
-            <span class="group-label">身分別</span>
+            <span class="group-label">{{ $t('m_41ffd283547a') }}</span>
             <div class="checkbox-grid">
                 <label v-for="(label, key) in IDENTITY_LABELS" :key="key" class="checkbox-option">
                     <input v-model="form.eligibility_identities" type="checkbox" :value="key" />
-                    <span>{{ label }}</span>
+                    <span>{{ $tr(label) }}</span>
                 </label>
             </div>
-            <span v-if="errors.eligibility_identities" class="error">{{ errors.eligibility_identities }}</span>
+            <span v-if="errors.eligibility_identities" class="error">{{ $tr(errors.eligibility_identities) }}</span>
         </div>
 
         <div :class="['field', { invalid: errors.eligibility_department_ids }]">
-            <span class="group-label">系所／行政單位</span>
+            <span class="group-label">{{ $t('m_172545842ec9') }}</span>
             <div v-if="departments.length" class="unit-group">
-                <span class="subgroup-label">系所</span>
+                <span class="subgroup-label">{{ $t('m_794ba1cdb383') }}</span>
                 <div class="checkbox-grid">
                     <label v-for="unit in departments" :key="unit.id" class="checkbox-option">
                         <input v-model="form.eligibility_department_ids" type="checkbox" :value="unit.id" />
@@ -132,7 +133,7 @@
                 </div>
             </div>
             <div v-if="offices.length" class="unit-group">
-                <span class="subgroup-label">行政單位</span>
+                <span class="subgroup-label">{{ $t('m_42faa098cd8f') }}</span>
                 <div class="checkbox-grid">
                     <label v-for="unit in offices" :key="unit.id" class="checkbox-option">
                         <input v-model="form.eligibility_department_ids" type="checkbox" :value="unit.id" />
@@ -150,23 +151,24 @@
                 </div>
             </div>
             <span v-if="!departments.length && !offices.length && !inactiveDepartmentIds.length" class="hint">尚無可選的系所或行政單位。</span>
-            <span v-if="errors.eligibility_department_ids" class="error">{{ errors.eligibility_department_ids }}</span>
+            <span v-if="errors.eligibility_department_ids" class="error">{{ $tr(errors.eligibility_department_ids) }}</span>
         </div>
 
         <div :class="['field', { invalid: errors.eligibility_grades }]">
-            <span class="group-label">年級</span>
+            <span class="group-label">{{ $t('m_e5709b804ec9') }}</span>
             <div class="checkbox-grid">
                 <label v-for="grade in GRADES" :key="grade.value" class="checkbox-option">
                     <input v-model="form.eligibility_grades" type="checkbox" :value="grade.value" />
-                    <span>{{ grade.label }}</span>
+                    <span>{{ $tr(grade.label) }}</span>
                 </label>
             </div>
-            <span v-if="errors.eligibility_grades" class="error">{{ errors.eligibility_grades }}</span>
+            <span v-if="errors.eligibility_grades" class="error">{{ $tr(errors.eligibility_grades) }}</span>
         </div>
     </fieldset>
 </template>
 
 <script setup>
+    import MapPicker from "./MapPicker.vue"
     import { computed, ref, watch } from 'vue'
     import { defaultWaitlistCapacity, isPositiveInt } from '../eventForm'
     import { GRADES, IDENTITY_LABELS } from '../format'
