@@ -1,11 +1,11 @@
 <template>
     <main class="page">
         <div class="top-nav">
-            <router-link to="/manage" class="back-link">← 返回活動管理</router-link>
+            <router-link to="/manage" class="back-link">{{ $t('m_b6f39fd9162f') }}</router-link>
             <router-link :to="`/manage/events/${route.params.id}/registrations`" class="back-link">報名名單</router-link>
         </div>
 
-        <p v-if="loading" class="muted">載入中…</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <p v-else-if="loadError" class="alert alert-error" role="alert">{{ loadError }}</p>
 
         <!-- 活動結束後 7 天內修正出席狀態，逾期自動切換為唯讀 (ER-US-H01) -->
@@ -53,10 +53,10 @@
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>姓名</th>
-                            <th>系所／單位</th>
+                            <th>{{ $t('m_be4c2616b177') }}</th>
+                            <th>{{ $t('m_ea41e30f72ec') }}</th>
                             <th>Email</th>
-                            <th>出席狀態</th>
+                            <th>{{ $t('m_039f46c2f357') }}</th>
                             <th v-if="canEdit">修正出席</th>
                         </tr>
                     </thead>

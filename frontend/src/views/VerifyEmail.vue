@@ -1,21 +1,21 @@
 <template>
     <main class="page narrow">
         <section class="panel">
-            <h1>信箱驗證</h1>
-            <p v-if="busy" class="muted">正在驗證…</p>
+            <h1>{{ $t('m_10bfb9c1b3a3') }}</h1>
+            <p v-if="busy" class="muted">{{ $t('m_1fc55a2e0702') }}</p>
             <template v-else-if="ok">
                 <p class="alert alert-ok">{{ message }}</p>
-                <router-link class="btn btn-large" to="/login">前往登入</router-link>
+                <router-link class="btn btn-large" to="/login">{{ $t('m_8c61cde6ac33') }}</router-link>
             </template>
             <template v-else>
                 <p class="alert alert-error">{{ message }}</p>
                 <!-- 連結過期或已被新連結取代時，提供重新寄送 (ER-US-A03) -->
                 <div class="field">
-                    <label for="email">學校信箱</label>
+                    <label for="email">{{ $t('m_42b4f441662a') }}</label>
                     <input id="email" v-model.trim="email" type="email" autocomplete="email" />
                 </div>
                 <ResendVerification :email="email" prompt="輸入註冊時的學校信箱，重新寄送驗證信。" />
-                <router-link to="/login">返回登入</router-link>
+                <router-link to="/login">{{ $t('m_d5ae1538060f') }}</router-link>
             </template>
         </section>
     </main>

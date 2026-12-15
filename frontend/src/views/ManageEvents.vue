@@ -1,19 +1,19 @@
 <template>
     <main class="page">
         <div class="page-head">
-            <h1>活動管理</h1>
+            <h1>{{ $t('m_900c3f2714f1') }}</h1>
             <div class="head-actions">
-                <router-link class="btn btn-outline" to="/organizer-terms">主辦規範</router-link>
-                <router-link class="btn" to="/events/new">建立活動</router-link>
+                <router-link class="btn btn-outline" to="/organizer-terms">{{ $t('m_7bf405322a62') }}</router-link>
+                <router-link class="btn" to="/events/new">{{ $t('m_f6c739323d67') }}</router-link>
             </div>
         </div>
         <p class="muted">列出你所屬單位的所有活動，包含同單位其他管理者建立的活動 (單位：{{ managedUnits.map((u) => u.name).join('、') }})。</p>
 
         <div class="filters">
             <label>
-                單位
+                {{ $t('m_4ce0ee8cc0b2') }}
                 <select v-model="unitFilter">
-                    <option value="">全部單位</option>
+                    <option value="">{{ $t('m_12558bf4bf6f') }}</option>
                     <option v-for="unit in managedUnits" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
                 </select>
             </label>
@@ -24,7 +24,7 @@
             <span class="muted small">勾選可查看已結束活動並於 7 天內修正出席狀態</span>
         </div>
 
-        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ message.text }}</p>
+        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
 
         <!-- 取消活動：填寫原因並二次確認，通知所有報名者 (ER-US-F07) -->
         <form v-if="cancelling" class="panel cancel-panel" @submit.prevent="confirmCancel">
@@ -37,33 +37,33 @@
             </div>
             <div class="row-actions">
                 <button class="btn btn-danger" type="submit" :disabled="busy">{{ busy ? '取消中…' : '確認取消活動' }}</button>
-                <button class="btn btn-outline" type="button" :disabled="busy" @click="cancelling = null">返回</button>
+                <button class="btn btn-outline" type="button" :disabled="busy" @click="cancelling = null">{{ $t('m_11d024154013') }}</button>
             </div>
         </form>
 
-        <p v-if="loading" class="muted">載入中…</p>
-        <p v-else-if="error" class="alert alert-error">{{ error }}</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
+        <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <p v-else-if="visible.length === 0" class="muted empty">沒有符合的活動。</p>
         <div v-else class="table-wrap">
             <table class="table">
                 <thead>
-                    <tr><th>活動</th><th>單位</th><th>活動時間</th><th>狀態</th><th>報名</th><th>操作</th></tr>
+                    <tr><th>{{ $t('m_47e6c61bb442') }}</th><th>{{ $t('m_4ce0ee8cc0b2') }}</th><th>{{ $t('m_c6d9c40c9ca5') }}</th><th>{{ $t('m_45293595eae3') }}</th><th>{{ $t('m_197f640f6b3b') }}</th><th>{{ $t('m_f3ea6d345e2a') }}</th></tr>
                 </thead>
                 <tbody>
                     <tr v-for="event in visible" :key="event.id">
                         <td><router-link :to="`/events/${event.id}`">{{ event.name }}</router-link></td>
                         <td>{{ event.unit.name }}</td>
                         <td>{{ formatDateTime(event.start_time) }}</td>
-                        <td><span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ event.status }}</span></td>
+                        <td><span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span></td>
                         <td>{{ capacityText(event) }}</td>
                         <td class="ops">
-                            <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/registrations`">名單</router-link>
-                            <router-link v-if="editable(event)" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/check-in`">報到</router-link>
-                            <router-link v-if="event.status === '已結束'" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/attendance`">出席名單</router-link>
-                            <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/cancellation-requests`">取消申請</router-link>
+                            <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/registrations`">{{ $t('m_84b69b48275d') }}</router-link>
+                            <router-link v-if="editable(event)" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/check-in`">{{ $t('m_1d117e9eea3f') }}</router-link>
+                            <router-link v-if="event.status === '已結束'" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/attendance`">{{ $t('m_e60bdd7119c2') }}</router-link>
+                            <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/cancellation-requests`">{{ $t('m_40bc79c44b8e') }}</router-link>
                             <template v-if="editable(event)">
-                                <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/edit`">修改</router-link>
-                                <button class="btn btn-outline btn-small" type="button" @click="startCancel(event)">取消活動</button>
+                                <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/edit`">{{ $t('m_c9c77517fe85') }}</router-link>
+                                <button class="btn btn-outline btn-small" type="button" @click="startCancel(event)">{{ $t('m_9de5057e4f5b') }}</button>
                             </template>
                             <button v-if="event.status !== '已取消'" class="btn btn-outline btn-small" type="button" @click="downloadQr(event)">QR Code</button>
                         </td>

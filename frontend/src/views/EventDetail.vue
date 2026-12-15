@@ -1,8 +1,8 @@
 <template>
     <main class="page">
-        <router-link to="/" class="back-link">← 返回活動列表</router-link>
+        <router-link to="/" class="back-link">{{ $t('m_2664d489b823') }}</router-link>
 
-        <p v-if="loading" class="muted">載入中…</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <div v-else-if="loadError" class="panel">
             <h1>{{ loadError.status === 404 ? '找不到這個活動' : '無法載入活動' }}</h1>
             <p class="muted">{{ loadError.status === 404 ? '活動可能不存在或尚未公開。' : loadError.message }}</p>
@@ -20,7 +20,7 @@
                     {{ actionSubmitting ? '處理中…' : '確認取消報名' }}
                 </button>
                 <button class="btn btn-outline" type="button" :disabled="actionSubmitting" @click="dismissLinkedCancellation">
-                    返回活動詳情
+                    {{ $t('m_8a897d7a4b9c') }}
                 </button>
             </div>
         </section>
@@ -28,84 +28,86 @@
         <div v-else-if="event" class="layout">
             <section class="panel info">
                 <div class="badges">
-                    <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ event.status }}</span>
+                    <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span>
                     <span class="badge badge-muted">{{ event.type }}</span>
                 </div>
                 <h1 class="title">{{ event.name }}</h1>
                 <dl class="facts">
-                    <dt>活動時間</dt>
+                    <dt>{{ $t('m_c6d9c40c9ca5') }}</dt>
                     <dd>{{ formatRange(event.start_time, event.end_time) }}</dd>
-                    <dt>地點</dt>
-                    <dd><EventMap :location="event.location" :latitude="event.latitude" :longitude="event.longitude" /></dd>
-                    <dt>主辦單位</dt>
+                    <dt>{{ $t('m_4260682efe89') }}</dt>
+                    <dd><EventMap :event="event" /></dd>
+                    <dt>{{ $t('m_7c32aa450283') }}</dt>
                     <dd><router-link :to="`/units/${event.unit.id}`">{{ event.unit.name }}</router-link></dd>
-                    <dt>聯絡方式</dt>
+                    <dt>{{ $t('m_d7d0ef3dfdea') }}</dt>
                     <dd>{{ event.contact_information }}</dd>
-                    <dt>報名期間</dt>
+                    <dt>{{ $t('m_517f674f2d54') }}</dt>
                     <dd>{{ formatRange(event.registration_start, event.registration_deadline) }}</dd>
-                    <dt>名額</dt>
+                    <dt>{{ $t('m_cebd53100eed') }}</dt>
                     <dd>{{ capacityText(event) }}</dd>
-                    <template v-if="event.waitlist_enabled"><dt>候補人數</dt><dd>{{ waitlistCount }} 人</dd></template>
-                    <dt>報名資格</dt>
+                    <template v-if="event.waitlist_enabled"><dt>{{ $t('m_9722ddd4813e') }}</dt><dd>{{ waitlistCount }} 人</dd></template>
+                    <dt>{{ $t('m_8868fb6223a3') }}</dt>
                     <dd>{{ eligibilityText }}</dd>
                 </dl>
                 <div v-if="event.status === '已取消' && event.cancellation_reason" class="alert alert-error">
                     活動已取消。取消原因：{{ event.cancellation_reason }}
                 </div>
-                <h2>活動說明</h2>
+                <h2>{{ $t('m_21877d365dba') }}</h2>
                 <p class="prose">{{ event.description }}</p>
                 <template v-if="event.notes">
-                    <h2>注意事項</h2>
+                    <h2>{{ $t('m_c786dc0438e8') }}</h2>
                     <p class="prose">{{ event.notes }}</p>
                 </template>
 
                 <!-- 固定連結給所有人；海報 QR Code 只給該單位的活動管理者 (ER-US-B11) -->
                 <section class="share">
-                    <h2>分享活動</h2>
+                    <h2>{{ $t('m_036e386d33e7') }}</h2>
                     <div class="share-link">
                         <input :value="shareUrl" readonly aria-label="活動連結" @focus="$event.target.select()" />
-                        <button class="btn btn-outline" type="button" @click="copyLink">複製連結</button>
+                        <button class="btn btn-outline" type="button" @click="copyLink">{{ $t('m_619425e4de8e') }}</button>
                     </div>
-                    <button v-if="canManage && event.status !== '已取消'" class="btn btn-outline qr" type="button" @click="downloadQr">下載海報 QR Code</button>
+                    <button v-if="canManage && event.status !== '已取消'" class="btn btn-outline qr" type="button" @click="downloadQr">{{ $t('m_976dfbc2d633') }}</button>
                     <p v-if="shareMessage" class="muted" role="status">{{ shareMessage }}</p>
                 </section>
             </section>
 
             <aside class="panel action">
                 <p v-if="event.my_registration_status" class="my-status">
-                    我的報名狀態：<strong>{{ isWaitlistedStatus(event.my_registration_status) ? (myWaitlistPosition ? `候補第 ${myWaitlistPosition} 位` : '候補中') : event.my_registration_status }}</strong>
+                    {{ $t('m_711835edebbc') }}<strong>{{ isWaitlistedStatus(event.my_registration_status) ? (myWaitlistPosition ? `候補第 ${myWaitlistPosition} 位` : '候補中') : event.my_registration_status }}</strong>
                 </p>
                 <div v-if="cancellationActionError" class="alert alert-error" role="alert">
                     {{ cancellationActionError }}
-                    <button v-if="actionRetryable" class="btn btn-outline btn-small retry-action" type="button" @click="resolveCancellationLink">重試</button>
+                    <button v-if="actionRetryable" class="btn btn-outline btn-small retry-action" type="button" @click="resolveCancellationLink">{{ $t('m_a7d12db24f8a') }}</button>
                 </div>
                 <div v-if="hasPendingCancellation" class="alert alert-info" role="status">
                     取消申請審核中。若管理者尚未處理，系統將於 {{ formatDateTime(event.cancellation_request.auto_approve_at) }} 自動核准。
                 </div>
-                <button v-if="event.status !== '已結束'" :class="['btn', 'btn-large', action.kind]" :disabled="!action.enabled || submitting || switching" @click="onPrimaryAction">
+                <button v-if="event.status !== '已結束' && event.status !== '報名未開始'" :class="['btn', 'btn-large', action.kind]" :disabled="!action.enabled || submitting || switching" @click="onPrimaryAction">
                     {{ submitting ? '送出中…' : action.label }}
                 </button>
+                <button v-if="event.status === '報名未開始'" class="btn btn-outline" :disabled="followBusy" @click="toggleFollow">{{ event.is_followed ? $t('m_73eb95c8de75') : $t('m_7cad50b4ed29') }}</button>
+                <p v-if="followError" role="alert">{{ followError }}</p>
                 <p v-if="isWaitlistedStatus(event.my_registration_status)" class="alert alert-waitlist">
                     {{ myWaitlistPosition ? `候補第 ${myWaitlistPosition} 位` : '候補中' }}
-                    <button class="btn btn-outline btn-small" type="button" :disabled="submitting" @click="cancelWaitlist">取消候補</button>
+                    <button class="btn btn-outline btn-small" type="button" :disabled="submitting" @click="cancelWaitlist">{{ $t('m_238d670aede1') }}</button>
                 </p>
-                <p v-if="event.my_registration_status === '未遞補'" class="badge badge-muted">未遞補</p>
-                <div v-if="followAvailable && isLoggedIn"><button class="btn btn-outline" @click="toggleFollow(event)">{{followed.some(e=>e.id===event.id)?'取消關注':'關注'}}</button><p class="muted">關注僅儲存在此瀏覽器，尚未與後端同步。</p></div><p v-if="action.hint" class="muted hint">{{ action.hint }}</p>
+                <p v-if="event.my_registration_status === '未遞補'" class="badge badge-muted">{{ $t('m_0592dc46c7cc') }}</p>
+                <p v-if="action.hint" class="muted hint">{{ action.hint }}</p>
                 <!-- 截止前取消報名，需二次確認 (ER-US-E02) -->
                 <template v-if="event.my_registration_status === '已報名'">
                     <p v-if="event.can_cancel_registration && event.direct_cancel_deadline" class="muted hint cancel-deadline">
                         可直接取消至 {{ formatDateTime(event.direct_cancel_deadline) }} 前。
                     </p>
                     <button v-if="event.can_cancel_registration" class="btn btn-outline btn-large cancel" :disabled="submitting || switching" @click="onCancel">
-                        取消報名
+                        {{ $t('m_69056446767e') }}
                     </button>
                     <router-link v-else-if="event.can_request_cancellation" class="btn btn-outline btn-large cancel" :to="cancellationRequestPath">
-                        申請取消
+                        {{ $t('m_a74e5f92e89e') }}
                     </router-link>
                     <p v-else-if="!hasPendingCancellation" class="muted hint">目前無法取消報名或提出取消申請。</p>
                 </template>
                 <div v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">
-                    {{ message.text }}
+                    {{ $tr(message.text) }}
                 </div>
                 <!-- 報名資格不符提示 (ER-US-D03) -->
                 <div v-if="eligibilityError" class="alert alert-error eligibility-error" role="alert">
@@ -144,7 +146,7 @@
                             <div class="conflict-status">{{ conflictStatusLabel(item) }}</div>
                             <router-link v-if="isConflictClosed(item)" :to="`/events/${item.event_id}/cancellation-request`"
                                 class="btn btn-outline btn-small conflict-cancel-link">
-                                申請取消
+                                {{ $t('m_a74e5f92e89e') }}
                             </router-link>
                             <router-link v-else-if="!canSwitchConflicts" :to="`/events/${item.event_id}`"
                                 class="btn btn-outline btn-small conflict-goto-link">
@@ -163,9 +165,8 @@
 </template>
 
 <script setup>
-    import {followed,toggleFollow} from '../follow'
+    import { computed, ref, watch } from 'vue'
     import EventMap from '../components/EventMap.vue'
-    import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
     import { download, request } from '../api'
     import { isLoggedIn, managedUnits } from '../auth'
@@ -174,6 +175,14 @@
     const route = useRoute()
     const router = useRouter()
     const event = ref(null)
+    const followBusy = ref(false), followError = ref('')
+    async function toggleFollow() {
+        if (!isLoggedIn.value) { router.push({path:'/login',query:{redirect:route.fullPath}}); return }
+        const id=event.value.id, followed=event.value.is_followed
+        followBusy.value=true; followError.value=''
+        try { await request(`/events/${id}/follow`,{method:followed?'DELETE':'POST'}); if(event.value?.id===id) event.value.is_followed=!followed }
+        catch(e){followError.value=e.status===404||e.status===405?'目前後端尚未提供關注功能':e.message} finally {followBusy.value=false}
+    }
     const loading = ref(true)
     const loadError = ref(null)
     const submitting = ref(false)
@@ -385,9 +394,6 @@
     }
 
     // The button only reflects the server's view; the registration API re-checks everything.
-    const clock=ref(Date.now());let clockTimer;onMounted(()=>{clockTimer=setInterval(()=>{clock.value=Date.now()},1000)});onUnmounted(()=>clearInterval(clockTimer))
-    const followAvailable=computed(()=>event.value?.status==='報名未開始' && clock.value < Date.parse(event.value.registration_start))
-    watch(followAvailable,(next,previous)=>{if(previous && !next && event.value?.status==='報名未開始')load()})
     const action = computed(() => {
         const e = event.value
         if (e.my_registration_status === '已報名') return { enabled: false, label: '已報名' }

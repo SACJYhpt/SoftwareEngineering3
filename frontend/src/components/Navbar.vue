@@ -1,27 +1,29 @@
 <template>
     <nav class="navbar">
-        <router-link to="/" class="nav-brand">海大活動報名系統</router-link>
+        <router-link to="/" class="nav-brand">{{ $t('m_f90bb8e2c5b9') }}</router-link>
         <div class="nav-links">
-            <router-link to="/faq" class="nav-link">常見問題</router-link>
-            <router-link v-if="isLoggedIn" to="/me/events" class="nav-link">我的活動</router-link>
-            <router-link v-if="isLoggedIn" to="/me/profile" class="nav-link">個人資料</router-link>
-            <router-link v-if="managedUnits.length" to="/manage" class="nav-link">活動管理</router-link>
-            <router-link v-if="isAdmin" to="/admin" class="nav-link">系統管理</router-link>
+            <router-link to="/faq" class="nav-link">{{ $t('m_1b3b6e16ee58') }}</router-link>
+            <router-link v-if="isLoggedIn" to="/me/events" class="nav-link">{{ $t('m_e9ad5b6338cf') }}</router-link>
+            <router-link v-if="isLoggedIn" to="/me/profile" class="nav-link">{{ $t('m_8746c2986cb8') }}</router-link>
+            <router-link v-if="managedUnits.length" to="/manage" class="nav-link">{{ $t('m_900c3f2714f1') }}</router-link>
+            <router-link v-if="isAdmin" to="/admin" class="nav-link">{{ $t('m_57219d05a267') }}</router-link>
         </div>
-        <div class="nav-actions">
+        <div class="nav-actions"><LanguageSwitch />
             <template v-if="isLoggedIn">
                 <span class="nav-user" :title="auth.user && auth.user.email">{{ auth.user && auth.user.name }}</span>
-                <button class="btn btn-outline" :disabled="busy" @click="onLogout">登出</button>
+                <button class="btn btn-outline" :disabled="busy" @click="onLogout">{{ $t('m_b7fd2c1683eb') }}</button>
             </template>
             <template v-else>
-                <router-link to="/register" class="btn btn-outline">註冊</router-link>
-                <router-link :to="{ path: '/login', query: { redirect: loginRedirect } }" class="btn">登入</router-link>
+                <router-link to="/register" class="btn btn-outline">{{ $t('m_0fae77122940') }}</router-link>
+                <router-link :to="{ path: '/login', query: { redirect: loginRedirect } }" class="btn">{{ $t('m_da8245197eaa') }}</router-link>
             </template>
         </div>
     </nav>
 </template>
 
 <script setup>
+import LanguageSwitch from './LanguageSwitch.vue'
+
     import { computed, ref } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
     import { auth, isAdmin, isLoggedIn, logout, managedUnits } from '../auth'

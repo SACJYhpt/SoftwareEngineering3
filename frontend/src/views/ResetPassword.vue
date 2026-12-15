@@ -1,30 +1,30 @@
 <template>
     <main class="page narrow">
         <section v-if="done" class="panel">
-            <h1>密碼已重設</h1>
+            <h1>{{ $t('m_b40405b37bd6') }}</h1>
             <p class="alert alert-ok">請使用新密碼登入。其他裝置上的登入已全部登出。</p>
-            <router-link class="btn btn-large" to="/login">前往登入</router-link>
+            <router-link class="btn btn-large" to="/login">{{ $t('m_8c61cde6ac33') }}</router-link>
         </section>
         <section v-else-if="!token" class="panel">
-            <h1>重設密碼</h1>
+            <h1>{{ $t('m_7eb92021edcb') }}</h1>
             <p class="alert alert-error">連結不完整，請直接開啟重設密碼信中的連結。</p>
             <router-link to="/forgot-password">重新申請重設連結</router-link>
         </section>
         <form v-else class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>重設密碼</h1>
+            <h1>{{ $t('m_7eb92021edcb') }}</h1>
             <div :class="['field', { invalid: errors.password }]">
-                <label for="password" class="required">新密碼</label>
+                <label for="password" class="required">{{ $t('m_af9f142a9521') }}</label>
                 <input id="password" v-model="password" type="password" autocomplete="new-password" />
-                <span class="hint">至少 8 碼，且須同時包含英文字母與數字。</span>
-                <span v-if="errors.password" class="error">{{ errors.password }}</span>
+                <span class="hint">{{ $t('m_eb902b5263d8') }}</span>
+                <span v-if="errors.password" class="error">{{ $tr(errors.password) }}</span>
             </div>
             <div :class="['field', { invalid: errors.confirm }]">
-                <label for="confirm" class="required">確認新密碼</label>
+                <label for="confirm" class="required">{{ $t('m_0dc2ef131f79') }}</label>
                 <input id="confirm" v-model="confirm" type="password" autocomplete="new-password" />
-                <span v-if="errors.confirm" class="error">{{ errors.confirm }}</span>
+                <span v-if="errors.confirm" class="error">{{ $tr(errors.confirm) }}</span>
             </div>
             <template v-if="formError">
-                <p class="alert alert-error" role="alert">{{ formError }}</p>
+                <p class="alert alert-error" role="alert">{{ $tr(formError) }}</p>
                 <p v-if="linkInvalid"><router-link to="/forgot-password">重新申請重設連結</router-link></p>
             </template>
             <button class="btn btn-large" type="submit" :disabled="busy || linkInvalid">{{ busy ? '處理中…' : '確認重設密碼' }}</button>

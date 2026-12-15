@@ -7,11 +7,11 @@
         </template>
 
         <form v-show="!needsTerms" class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>建立活動</h1>
+            <h1>{{ $t('m_f6c739323d67') }}</h1>
             <p class="muted">標示 <span class="required"></span> 的欄位為必填。時間皆為台灣時間。</p>
             <EventForm :form="form" :errors="errors" :units="managedUnits" :types="types"
                 :departments="departments" :offices="offices" :unit-locked="managedUnits.length === 1" />
-            <div v-if="formError" class="alert alert-error" role="alert">{{ formError }}</div>
+            <div v-if="formError" class="alert alert-error" role="alert">{{ $tr(formError) }}</div>
             <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? '建立中…' : '建立並發布活動' }}</button>
         </form>
 

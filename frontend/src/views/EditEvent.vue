@@ -1,7 +1,7 @@
 <template>
     <main class="page narrow">
-        <router-link to="/manage" class="back-link">← 返回活動管理</router-link>
-        <p v-if="loading" class="muted">載入中…</p>
+        <router-link to="/manage" class="back-link">{{ $t('m_b6f39fd9162f') }}</router-link>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <div v-else-if="loadError" class="panel">
             <h1>無法修改這個活動</h1>
             <p class="muted">{{ loadError }}</p>
@@ -12,7 +12,7 @@
             <p class="alert alert-info">修改活動時間、地點或注意事項後，系統會寄信通知所有已報名者，信中列出修改前後的內容。只修改其他欄位不會寄信。</p>
             <EventForm :form="form" :errors="errors" :units="units" :types="types"
                 :departments="departments" :offices="offices" unit-locked editing />
-            <div v-if="formError" class="alert alert-error" role="alert">{{ formError }}</div>
+            <div v-if="formError" class="alert alert-error" role="alert">{{ $tr(formError) }}</div>
             <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? '儲存中…' : '儲存修改' }}</button>
         </form>
 

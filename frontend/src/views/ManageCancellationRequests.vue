@@ -1,8 +1,8 @@
 <template>
     <main class="page">
-        <router-link to="/manage" class="back-link">← 返回活動管理</router-link>
+        <router-link to="/manage" class="back-link">{{ $t('m_b6f39fd9162f') }}</router-link>
 
-        <p v-if="loading" class="muted">載入中…</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <section v-else-if="loadError" class="panel">
             <h1>無法載入取消申請</h1>
             <p class="alert alert-error">{{ loadError }}</p>
@@ -76,7 +76,7 @@
                     <button v-else class="btn reject" type="button" :disabled="busyId === reviewing.item.id" @click="submitReview">
                         {{ busyId === reviewing.item.id ? '處理中…' : '確認拒絕' }}
                     </button>
-                    <button class="btn btn-outline" type="button" :disabled="busyId === reviewing.item.id" @click="closeReview">返回</button>
+                    <button class="btn btn-outline" type="button" :disabled="busyId === reviewing.item.id" @click="closeReview">{{ $t('m_11d024154013') }}</button>
                 </div>
             </section>
         </div>

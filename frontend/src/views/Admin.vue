@@ -1,6 +1,6 @@
 <template>
     <main class="page">
-        <h1>系統管理</h1>
+        <h1>{{ $t('m_57219d05a267') }}</h1>
         <div class="tabs" role="tablist">
             <button v-for="item in TABS" :key="item.key" role="tab" :aria-selected="tab === item.key"
                     :class="{ active: tab === item.key }" @click="tab = item.key">

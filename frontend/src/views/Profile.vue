@@ -1,24 +1,24 @@
 <template>
     <main class="page narrow">
         <form class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>個人資料</h1><p><router-link to="/me/password">修改密碼</router-link>　<router-link to="/me/delete-account">刪除帳號</router-link></p><p v-if="auth.user?.role==='admin' || auth.user?.managed_units?.length" class="muted">刪除帳號前須先請系統管理員取消管理權限。</p>
+            <h1>{{ $t('m_8746c2986cb8') }}</h1><p><router-link to="/me/password">{{ $t('m_1a5188e71dd7') }}</router-link>　<router-link to="/me/delete-account">{{ $t('m_fa167463b571') }}</router-link></p><p v-if="user?.role === 'admin' || user?.managed_units?.length" class="hint">須先請系統管理員取消管理權限。</p>
             <p class="muted">修改系所與年級後，新的報名將以更新後的資料判斷資格；已成立的報名不受影響。</p>
 
             <p v-if="loadError" class="alert alert-error" role="alert">{{ loadError }}</p>
 
             <div class="field">
-                <label for="profile-name">姓名</label>
+                <label for="profile-name">{{ $t('m_be4c2616b177') }}</label>
                 <input id="profile-name" :value="user?.name || ''" readonly disabled />
             </div>
 
             <div class="field">
-                <label for="profile-email">學校信箱</label>
+                <label for="profile-email">{{ $t('m_42b4f441662a') }}</label>
                 <input id="profile-email" :value="user?.email || ''" readonly disabled />
             </div>
 
             <!-- 身分別不可自行修改 (ER-US-A10、ER-US-I07) -->
             <div class="field">
-                <label for="profile-identity">身分別</label>
+                <label for="profile-identity">{{ $t('m_41ffd283547a') }}</label>
                 <input id="profile-identity" :value="identityLabel" readonly disabled />
                 <span class="hint">身分別不可自行修改，如需更正請聯絡系統管理員。</span>
             </div>
@@ -29,27 +29,27 @@
 
             <template v-else>
                 <div :class="['field', { invalid: errors.department_id }]">
-                    <label for="profile-department" class="required">{{ unitLabel }}</label>
+                    <label for="profile-department" class="required">{{ $tr(unitLabel) }}</label>
                     <select id="profile-department" v-model="form.department_id" :disabled="loadingUnits || submitting"
                         @change="departmentInactiveNotice = ''">
-                        <option disabled value="">{{ loadingUnits ? '載入中…' : '請選擇' }}</option>
+                        <option disabled value="">{{ loadingUnits ? $t('m_c38b87dd6ecf') : $t('m_9d72e0df80ca') }}</option>
                         <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
                     </select>
                     <span v-if="departmentInactiveNotice" class="hint">{{ departmentInactiveNotice }}</span>
-                    <span v-if="errors.department_id" class="error">{{ errors.department_id }}</span>
+                    <span v-if="errors.department_id" class="error">{{ $tr(errors.department_id) }}</span>
                 </div>
 
                 <div v-if="isStudent" :class="['field', { invalid: errors.grade }]">
-                    <label for="profile-grade" class="required">年級</label>
+                    <label for="profile-grade" class="required">{{ $t('m_e5709b804ec9') }}</label>
                     <select id="profile-grade" v-model="form.grade" :disabled="submitting">
-                        <option disabled value="">請選擇</option>
-                        <option v-for="grade in GRADES" :key="grade.value" :value="grade.value">{{ grade.label }}</option>
+                        <option disabled value="">{{ $t('m_9d72e0df80ca') }}</option>
+                        <option v-for="grade in GRADES" :key="grade.value" :value="grade.value">{{ $tr(grade.label) }}</option>
                     </select>
-                    <span class="hint">延修生請選大學部 4 年級或研究所 2 年級。</span>
-                    <span v-if="errors.grade" class="error">{{ errors.grade }}</span>
+                    <span class="hint">{{ $t('m_30a919208e7d') }}</span>
+                    <span v-if="errors.grade" class="error">{{ $tr(errors.grade) }}</span>
                 </div>
 
-                <div v-if="formError" class="alert alert-error" role="alert">{{ formError }}</div>
+                <div v-if="formError" class="alert alert-error" role="alert">{{ $tr(formError) }}</div>
                 <div v-if="successMessage" class="alert alert-ok" role="status">{{ successMessage }}</div>
 
                 <button class="btn btn-large" type="submit" :disabled="submitting || loadingUnits">

@@ -1,6 +1,6 @@
 <template>
     <main class="page narrow">
-        <router-link :to="`/events/${route.params.id}`" class="back-link">← 返回活動詳情</router-link>
+        <router-link :to="`/events/${route.params.id}`" class="back-link">{{ $t('m_e2b18f11a9d3') }}</router-link>
 
         <p v-if="loading" class="muted">載入活動資料中…</p>
         <section v-else-if="loadError" class="panel">

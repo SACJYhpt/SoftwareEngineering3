@@ -1,8 +1,8 @@
 <template>
     <!-- 主辦規範：發布活動前須確認目前版本，與註冊時的個資告知分開 (ER-US-I16) -->
     <section class="terms panel">
-        <h2>主辦規範<span v-if="terms">（第 {{ terms.version }} 版）</span></h2>
-        <p v-if="error" class="alert alert-error">{{ error }}</p>
+        <h2>{{ $t('m_7bf405322a62') }}<span v-if="terms">（第 {{ terms.version }} 版）</span></h2>
+        <p v-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <template v-else-if="terms">
             <p class="muted">發布：{{ formatDateTime(terms.published_at) }}</p>
             <div class="content">{{ terms.content }}</div>
@@ -15,7 +15,7 @@
             </button>
             <p v-if="done" class="alert alert-ok">已確認第 {{ terms.version }} 版主辦規範。</p>
         </template>
-        <p v-else class="muted">載入中…</p>
+        <p v-else class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
     </section>
 </template>
 

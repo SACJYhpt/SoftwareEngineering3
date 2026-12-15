@@ -1,5 +1,6 @@
 // All times are shown and entered in Taiwan time (UTC+8), per the SRD common rules.
-const formatter = new Intl.DateTimeFormat('zh-TW', {
+import { locale, tr } from './i18n'
+const formatter = () => new Intl.DateTimeFormat(locale.value, {
   timeZone: 'Asia/Taipei',
   year: 'numeric',
   month: '2-digit',
@@ -11,7 +12,7 @@ const formatter = new Intl.DateTimeFormat('zh-TW', {
 })
 
 export function formatDateTime(iso) {
-  return iso ? formatter.format(new Date(iso)) : ''
+  return iso ? formatter().format(new Date(iso)) + ' (UTC+8)' : ''
 }
 
 export function formatRange(startIso, endIso) {
@@ -44,7 +45,7 @@ const GRADE_LABEL_MAP = Object.fromEntries(GRADES.map((item) => [item.value, ite
 
 export function gradeLabel(grade) {
   const num = Number(grade)
-  return GRADE_LABEL_MAP[num] || `${grade} 年級`
+  return locale.value === 'en' ? (num <= 4 ? `Undergraduate year ${num}` : `Graduate year ${num-4}`) : (GRADE_LABEL_MAP[num] || `${grade} 年級`)
 }
 
 function resolveDepartmentNames(event, unitNameMap = null) {
@@ -141,7 +142,7 @@ export const ATTENDANCE_TONE = {
 }
 
 export function attendanceLabel(status) {
-  return ATTENDANCE_LABELS[status] || status || '未記錄'
+  return tr(ATTENDANCE_LABELS[status] || status || '未記錄')
 }
 
 export function attendanceTone(status) {

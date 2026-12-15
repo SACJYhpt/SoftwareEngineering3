@@ -2,6 +2,7 @@
 // shared computer drops the token; logout also revokes it on the server.
 import { computed, reactive } from 'vue'
 import { request } from './api'
+import { applyLocale, guestLocale } from './i18n'
 
 const KEY = 'ntou-events-session'
 
@@ -14,20 +15,22 @@ function load() {
 }
 
 export const auth = reactive(load())
+if(auth.user?.locale) applyLocale(auth.user.locale)
 
-function save() {
+export function save() {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ token: auth.token, user: auth.user, expiresAt: auth.expiresAt }))
+    sessionStorage.setItem(KEY, JSON.stringify({ token: auth.token, user: auth.user }))
   } catch {
     // Storage may be blocked (private mode); the session then lasts for this page only.
   }
 }
 
 export function clearSession(broadcast = true) {
-  if (broadcast && auth.user?.id) { try { localStorage.setItem(`ntou-logout-${auth.user.id}`, String(Date.now())) } catch {} }
-  auth.expiresAt = null
+  const id = auth.user?.id
+  if (broadcast && id != null) { try { localStorage.setItem("ntou-logout", JSON.stringify({id, at: Date.now()})) } catch {} }
   auth.token = null
   auth.user = null
+  applyLocale(guestLocale())
   try {
     sessionStorage.removeItem(KEY)
   } catch {
@@ -41,9 +44,9 @@ export const isAdmin = computed(() => Boolean(auth.user && auth.user.role === 'a
 
 export async function login(email, password) {
   const result = await request('/auth/login', { method: 'POST', body: { email, password }, withAuth: false })
-  auth.expiresAt = Date.now() + result.expires_in * 1000
   auth.token = result.access_token
   auth.user = result.user
+  applyLocale(auth.user?.locale || guestLocale())
   save()
   return result.user
 }
@@ -64,4 +67,8 @@ export async function refreshUser() {
   return auth.user
 }
 
-export function replaceToken(result) { if(result.access_token) { auth.token=result.access_token; auth.expiresAt=Date.now()+result.expires_in*1000; save() } }
+export function replaceToken(token) { auth.token = token; save() }
+
+if (typeof window !== 'undefined') window.addEventListener('storage', e => {
+  if (e.key === 'ntou-logout' && e.newValue) { try { if (auth.user?.id === JSON.parse(e.newValue).id) clearSession(false) } catch {} }
+})

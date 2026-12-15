@@ -1,14 +1,14 @@
 <template>
     <!-- 最近 7 天的每日備份結果 (ER-US-J03) -->
     <section>
-        <p v-if="loading" class="muted">載入中…</p>
-        <p v-else-if="error" class="alert alert-error">{{ error }}</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
+        <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <template v-else>
             <p v-if="backups.length === 0" class="alert alert-info">最近 7 天沒有備份紀錄。請確認 worker 已啟動並設定 BACKUP_ENABLED=1。</p>
             <div v-else class="table-wrap">
                 <table class="table">
                     <thead>
-                        <tr><th>時間</th><th>結果</th><th>檔名</th><th>錯誤</th></tr>
+                        <tr><th>{{ $t('m_09558b2cc685') }}</th><th>{{ $t('m_a77c4c085756') }}</th><th>{{ $t('m_8472f3e8d5f7') }}</th><th>{{ $t('m_d0ef08b973f4') }}</th></tr>
                     </thead>
                     <tbody>
                         <tr v-for="backup in backups" :key="backup.id">

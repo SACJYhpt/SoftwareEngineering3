@@ -1,34 +1,36 @@
 <template>
-    <main class="page narrow">
+    <main class="page narrow"><LanguageSwitch />
         <form class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>登入</h1>
-            <p v-if="route.query.idle" class="alert alert-info">因閒置過久已自動登出，登入後會回到原頁面。</p>
-            <p v-else-if="route.query.expired" class="alert alert-info">登入已失效，請重新登入，登入後會回到原本的頁面。</p>
-            <p v-else-if="route.query.redirect && route.query.redirect !== '/'" class="alert alert-info">請先登入，登入後會回到原本的頁面。</p>
+            <h1>{{ $t('m_da8245197eaa') }}</h1>
+            <p v-if="route.query.idle" class="alert alert-info">{{ $t('m_1825e71b5b43') }}</p>
+            <p v-else-if="route.query.expired" class="alert alert-info">{{ $t('m_5cc0865faa4b') }}</p>
+            <p v-else-if="route.query.redirect && route.query.redirect !== '/'" class="alert alert-info">{{ $t('m_f485735e78dd') }}</p>
             <div :class="['field', { invalid: errors.email }]">
-                <label for="email" class="required">學校信箱</label>
+                <label for="email" class="required">{{ $t('m_42b4f441662a') }}</label>
                 <input id="email" v-model="email" type="email" autocomplete="username" />
-                <span v-if="errors.email" class="error">{{ errors.email }}</span>
+                <span v-if="errors.email" class="error">{{ $tr(errors.email) }}</span>
             </div>
             <div :class="['field', { invalid: errors.password }]">
-                <label for="password" class="required">密碼</label>
+                <label for="password" class="required">{{ $t('m_6e25cb2224f0') }}</label>
                 <input id="password" v-model="password" type="password" autocomplete="current-password" />
-                <span v-if="errors.password" class="error">{{ errors.password }}</span>
+                <span v-if="errors.password" class="error">{{ $tr(errors.password) }}</span>
             </div>
-            <div v-if="formError" class="alert alert-error" role="alert">{{ formError }}</div>
+            <div v-if="formError" class="alert alert-error" role="alert">{{ $tr(formError) }}</div>
             <!-- 帳密正確但尚未驗證信箱 (ER-US-A01、A03) -->
             <ResendVerification v-if="needsVerification" :email="email.trim()" />
-            <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? '登入中…' : '登入' }}</button>
+            <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? $t('m_3a3059c3d5ba') : $t('m_da8245197eaa') }}</button>
             <p class="links">
-                <router-link to="/forgot-password">忘記密碼？</router-link>
-                <router-link to="/register">還沒有帳號？立即註冊</router-link>
-                <router-link to="/faq">常見問題</router-link>
+                <router-link to="/forgot-password">{{ $t('m_1befc9459d79') }}</router-link>
+                <router-link to="/register">{{ $t('m_fd27cf3e9c07') }}</router-link>
+                <router-link to="/faq">{{ $t('m_1b3b6e16ee58') }}</router-link>
             </p>
         </form>
     </main>
 </template>
 
 <script setup>
+import LanguageSwitch from '../components/LanguageSwitch.vue'
+
     import { reactive, ref } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
     import { login } from '../auth'

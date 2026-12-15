@@ -1,26 +1,26 @@
 <template>
     <main class="page">
-        <h1>我的活動</h1><section class="panel"><h2>我關注的活動（此瀏覽器）</h2><p v-if="!followed.length">尚未關注活動</p><p v-for="e in followed" :key="e.id"><router-link :to="`/events/${e.id}`">{{e.name}}</router-link> <button class="btn btn-outline" @click="toggleFollow(e)">取消關注</button></p></section>
+        <h1>{{ $t('m_e9ad5b6338cf') }}</h1>
         <div class="tabs" role="tablist">
             <button role="tab" :aria-selected="tab === 'upcoming'" :class="{ active: tab === 'upcoming' }" @click="tab = 'upcoming'">
-                即將參加
+                {{ $t('m_0048adfe6316') }}
             </button>
             <button role="tab" :aria-selected="tab === 'history'" :class="{ active: tab === 'history' }" @click="tab = 'history'">
-                歷史紀錄
+                {{ $t('m_8500a4a29497') }}
             </button>
         </div>
 
-        <p v-if="loading" class="muted">載入中…</p>
-        <p v-else-if="error" class="alert alert-error">{{ error }}</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
+        <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
 
         <!-- 已報名、尚未結束的活動，依開始時間排序 (ER-US-E01) -->
         <section v-else-if="tab === 'upcoming'">
-            <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ message.text }}</p>
+            <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
             <p v-if="upcoming.length === 0" class="muted empty">目前沒有即將參加的活動。<router-link to="/">去看看有哪些活動</router-link></p>
             <ul v-else class="list">
                 <li v-for="event in upcoming" :key="event.id" class="panel row">
                     <div class="info">
-                        <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ event.status }}</span>
+                        <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span>
                         <router-link :to="`/events/${event.id}`" class="name">{{ event.name }}</router-link>
                         <p class="muted">📅 {{ formatRange(event.start_time, event.end_time) }}</p>
                         <p class="muted">📍 {{ event.location }}　🏫 {{ event.unit.name }}</p>
@@ -41,7 +41,7 @@
                             {{ busyId === event.id ? '取消中…' : '取消報名' }}
                         </button>
                         <router-link v-else-if="event.can_request_cancellation" class="btn btn-outline" :to="`/events/${event.id}/cancellation-request`">
-                            申請取消
+                            {{ $t('m_a74e5f92e89e') }}
                         </router-link>
                         <span v-else-if="event.cancellation_request?.status !== 'pending'" class="muted small">已截止，無法取消</span>
                     </div>
@@ -55,7 +55,7 @@
             <div v-else class="table-wrap">
                 <table class="table">
                     <thead>
-                        <tr><th>活動</th><th>日期</th><th>主辦單位</th><th>出席狀態</th></tr>
+                        <tr><th>{{ $t('m_47e6c61bb442') }}</th><th>{{ $t('m_b6fed9af8313') }}</th><th>{{ $t('m_7c32aa450283') }}</th><th>{{ $t('m_039f46c2f357') }}</th></tr>
                     </thead>
                     <tbody>
                         <tr v-for="event in history" :key="event.id">
@@ -77,7 +77,6 @@
 </template>
 
 <script setup>
-    import {followed,toggleFollow} from '../follow'
     import { onMounted, ref } from 'vue'
     import { request } from '../api'
     import { STATUS_TONE, attendanceLabel, attendanceTone, formatDateTime, formatRange } from '../format'

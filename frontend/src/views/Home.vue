@@ -1,55 +1,63 @@
 <template>
     <main class="page">
+        <p v-if="route.query.deleted" class="alert alert-ok">{{ $t('m_898fe83ff490') }}</p>
         <header class="hero-banner">
-            <h1>探索校園活動，豐富大學生活</h1>
-            <p>搜尋活動或主辦單位，再依活動類型與日期縮小範圍</p>
+            <h1>{{ $t('m_57fc3abb3ae9') }}</h1>
+            <p>{{ $t('m_14ab78f17c5e') }}</p>
         </header>
 
         <!-- 關鍵字、類型、日期可組合使用 (ER-US-B04、B05) -->
-        <form class="panel filters" aria-label="活動搜尋與篩選" @submit.prevent="search">
+        <form class="panel filters" :aria-label="$t('m_6a3bbfcbe5ea')" @submit.prevent="search">
             <div class="search-row">
-                <input v-model.trim="filters.q" type="search" maxlength="200" placeholder="活動名稱、描述、地點、類型或主辦單位，可用簡稱 (如「資工」)" aria-label="關鍵字" />
-                <button class="btn" type="submit">搜尋</button>
+                <input v-model.trim="filters.q" type="search" maxlength="200" :placeholder="$t('m_db167c72c4e0')" :aria-label="$t('m_2990e991a238')" />
+                <button class="btn" type="submit">{{ $t('m_0a4379b26417') }}</button>
             </div>
             <div class="filter-row">
+                <label><span><input type="checkbox" v-model="filters.open_only" true-value="1" false-value="" /> {{ $t('m_6bb7617760ea') }}</span></label>
+                <label><span><input type="checkbox" v-model="filters.include_past" true-value="1" false-value="" /> {{ $t('m_555f55458a6e') }}</span></label>
+                <button type="button" class="btn btn-outline" @click="calendar = !calendar">{{ calendar ? $t('m_fccc413b657b') : $t('m_a2090c371243') }}</button>
                 <label>
-                    活動類型
+                    {{ $t('m_c95fdf183d1c') }}
                     <select v-model="filters.type">
-                        <option value="">全部類型</option>
+                        <option value="">{{ $t('m_e60f5834f6e8') }}</option>
                         <option v-for="item in types" :key="item.id" :value="item.name">{{ item.name }}</option>
                     </select>
                 </label>
                 <label>
-                    開始日期
+                    {{ $t('m_7fd7a227e9ce') }}
                     <input v-model="filters.date_from" type="date" />
                 </label>
                 <label>
-                    結束日期
+                    {{ $t('m_27eefa5237a0') }}
                     <input v-model="filters.date_to" type="date" />
                 </label>
-                <button class="btn btn-outline" type="button" :disabled="!hasFilters" @click="clearFilters">清除條件</button>
+                <button class="btn btn-outline" type="button" :disabled="!hasFilters" @click="clearFilters">{{ $t('m_7273051d9906') }}</button>
             </div>
-        <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px"><label><input type="checkbox" v-model="filters.open_only" true-value="1" false-value=""/> 僅顯示可報名</label><label><input type="checkbox" v-model="filters.include_past" true-value="1" false-value=""/> 包含已結束活動</label><button type="button" class="btn btn-outline" @click="calendar=!calendar">{{calendar?'列表檢視':'月曆檢視'}}</button></div><p v-if="filters.include_past" class="muted">目前後端尚未提供已結束活動列表。</p></form>
+        </form>
 
-        <EventCalendar v-if="calendar" :filters="filters"/><p v-else-if="loading" class="muted">載入中…</p>
+        <p v-if="filters.include_past" class="alert alert-info">{{ $t('m_34623174a8cb') }}</p>
+        <EventCalendar v-if="calendar" :filters="filters" />
+        <template v-else>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <div v-else-if="error" class="alert alert-error">
-            {{ error }} <button class="btn btn-outline" @click="search">重新載入</button>
+            {{ $tr(error) }} <button class="btn btn-outline" @click="search">{{ $t('m_0c9157b5bfac') }}</button>
         </div>
-        <p v-else-if="visibleEvents.length === 0 && events.length >= total" class="muted empty">
-            {{ hasFilters ? '找不到符合的活動' : '目前沒有即將舉行的活動。' }}
+        <p v-else-if="events.length === 0" class="muted empty">
+            {{ hasFilters ? $t('m_8a1eecc452df') : $t('m_5f190de3106e') }}
         </p>
         <template v-else>
             <div class="event-grid">
-                <EventCard v-for="event in visibleEvents" :key="event.id" :event="event" />
+                <EventCard v-for="event in events" :key="event.id" :event="event" />
             </div>
             <div class="more">
                 <p class="muted">已顯示 {{ events.length }} / {{ total }} 個活動</p>
                 <button v-if="events.length < total" class="btn btn-outline" :disabled="loadingMore" @click="loadMore">
-                    {{ loadingMore ? '載入中…' : '載入更多' }}
+                    {{ loadingMore ? $t('m_c38b87dd6ecf') : $t('m_0ff983d5aa98') }}
                 </button>
                 <p v-if="moreError" class="alert alert-error">{{ moreError }}</p>
             </div>
         </template>
+    </template>
     </main>
 </template>
 
@@ -57,8 +65,9 @@
     import { computed, onMounted, reactive, ref, watch } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
     import { request } from '../api'
-    import EventCalendar from '../components/EventCalendar.vue'
     import EventCard from '../components/EventCard.vue'
+    import EventCalendar from '../components/EventCalendar.vue'
+    const calendar = ref(false)
 
     const PAGE_SIZE = 30
     const EMPTY = { q: '', type: '', date_from: '', date_to: '', open_only: '', include_past: '' }
@@ -80,8 +89,6 @@
     const types = ref([])
     const events = ref([])
     const total = ref(0)
-    const calendar = ref(false)
-    const visibleEvents = computed(()=>events.value.filter(e=>!filters.open_only || e.status==='開放中'))
     const loading = ref(true)
     const loadingMore = ref(false)
     const error = ref('')
@@ -93,7 +100,7 @@
     function query(offset) {
         const params = new URLSearchParams({ limit: PAGE_SIZE, offset })
         for (const [key, value] of Object.entries(filters)) {
-            if (value && !['open_only','include_past'].includes(key)) params.set(key, value)
+            if (value && !['open_only', 'include_past'].includes(key)) params.set(key, value)
         }
         return `/events?${params}`
     }
@@ -113,8 +120,17 @@
         try {
             const page = await request(query(0), { withTotal: true, guestRetry: true })
             if (current !== searchId) return // a newer search has started
-            events.value = page.data
-            total.value = page.total
+            let rows = page.data
+            if (filters.open_only) {
+                for (let offset = rows.length; offset < page.total; offset += PAGE_SIZE) {
+                    const next = await request(query(offset), { withTotal: true, guestRetry: true })
+                    if (current !== searchId) return
+                    rows = rows.concat(next.data)
+                }
+                rows = rows.filter(e => e.status === '開放中')
+            }
+            events.value = rows
+            total.value = filters.open_only ? rows.length : page.total
         } catch (e) {
             if (current === searchId) error.value = e.message
         } finally {
@@ -184,6 +200,7 @@
 </script>
 
 <style scoped>
+    .filter-row input[type="checkbox"] { width: auto; }
     .hero-banner {
         background-color: var(--brand);
         color: white;

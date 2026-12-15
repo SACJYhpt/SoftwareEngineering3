@@ -3,21 +3,21 @@
     <section>
         <div class="toolbar">
             <label>
-                狀態
+                {{ $t('m_45293595eae3') }}
                 <select v-model="status">
-                    <option value="">全部</option>
-                    <option v-for="(label, key) in STATUS_LABELS" :key="key" :value="key">{{ label }}</option>
+                    <option value="">{{ $t('m_778fc8f99453') }}</option>
+                    <option v-for="(label, key) in STATUS_LABELS" :key="key" :value="key">{{ $tr(label) }}</option>
                 </select>
             </label>
-            <button class="btn btn-outline btn-small" type="button" @click="load(1)">重新整理</button>
+            <button class="btn btn-outline btn-small" type="button" @click="load(1)">{{ $t('m_5387b55bb903') }}</button>
         </div>
-        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ message.text }}</p>
-        <p v-if="loading" class="muted">載入中…</p>
+        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
+        <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <p v-else-if="emails.length === 0" class="muted empty">沒有符合的寄信紀錄。</p>
         <div v-else class="table-wrap">
             <table class="table">
                 <thead>
-                    <tr><th>建立時間</th><th>收件者</th><th>主旨</th><th>狀態</th><th>嘗試次數</th><th>失敗紀錄</th><th></th></tr>
+                    <tr><th>建立時間</th><th>{{ $t('m_df823e5f3f42') }}</th><th>{{ $t('m_812df52c1d75') }}</th><th>{{ $t('m_45293595eae3') }}</th><th>嘗試次數</th><th>失敗紀錄</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr v-for="email in emails" :key="email.id">
@@ -40,9 +40,9 @@
             </table>
         </div>
         <div class="pager">
-            <button class="btn btn-outline btn-small" :disabled="page <= 1" @click="load(page - 1)">上一頁</button>
+            <button class="btn btn-outline btn-small" :disabled="page <= 1" @click="load(page - 1)">{{ $t('m_d1bf40b0d2ce') }}</button>
             <span>第 {{ page }} 頁</span>
-            <button class="btn btn-outline btn-small" :disabled="emails.length < PAGE_SIZE" @click="load(page + 1)">下一頁</button>
+            <button class="btn btn-outline btn-small" :disabled="emails.length < PAGE_SIZE" @click="load(page + 1)">{{ $t('m_d44baa5198d4') }}</button>
         </div>
         <p class="muted small">信件由背景程式 (worker.py) 寄出；沒有啟動 worker 或沒有設定 SMTP 時，信件會停在「等待寄送」或「寄送失敗」。</p>
     </section>
