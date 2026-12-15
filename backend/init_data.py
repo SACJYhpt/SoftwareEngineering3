@@ -9,15 +9,15 @@ Re-running never duplicates rows and never changes existing passwords or event d
 import argparse
 import os
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import select
 
 from app.config import Settings
 from app.database import Base, build_database, schema_is_current
-from app.models import (Event, EventType, OrganizerAcknowledgement, PublishedDocument,
-                        Registration, Unit, UnitManager, User)
+from app.models import (CancellationRequest, Event, EventType, OrganizerAcknowledgement,
+                        PublishedDocument, Registration, Unit, UnitManager, User)
 from app.security import hash_password
 from app.services import utc_now
 
@@ -71,7 +71,7 @@ DEMO_USERS = [
     ("staff@demo.ntou.edu.tw", "示範行政人員", "member", "staff", "學生事務處", None, []),
 ]
 # name, unit, capacity, registration opens (days from now), closes (days from now)
-DEMO_EVENTS = [
+DEMO_UPCOMING_EVENTS = [
     ("[示範] Python 入門講座", "資訊工程學系", 20, -1, 2),
     ("[示範] 最後一個名額", "資訊工程學系", 1, -1, 2),
     ("[示範] 不限名額交流會", "資訊工程學系", None, -1, 2),
@@ -80,6 +80,14 @@ DEMO_EVENTS = [
     ("[示範] 已額滿參訪", "資訊工程學系", 1, -1, 2),
     ("[示範] 吉他社迎新茶會", "吉他社", 30, -1, 2),
 ]
+DEMO_LIVE_EVENT_NAME = "[示範] 今日現場報到工作坊"
+DEMO_ENDED_EVENT_NAME = "[示範] 昨日已結束海洋科技講座"
+DEMO_CLOSED_EVENT_NAME = "[示範] 報名已截止"
+DEMO_EVENTS = DEMO_UPCOMING_EVENTS + [
+    (DEMO_LIVE_EVENT_NAME, "資訊工程學系", 25, -3, 0),
+    (DEMO_ENDED_EVENT_NAME, "資訊工程學系", 30, -6, -2),
+]
+TAIWAN = timezone(timedelta(hours=8))
 
 
 def ensure_units(db, demo=False):
@@ -116,6 +124,42 @@ def ensure_base(db, admin_email, admin_password, development=False):
 
 DOCUMENT_DRAFTS = Path(__file__).resolve().parent / "docs" / "文件初版"
 DOCUMENT_FILES = {"privacy": "個資告知.txt", "organizer": "主辦規範.txt", "faq": "常見問題.txt"}
+ENGLISH_DOCUMENT_DRAFTS = {
+    "privacy": (
+        "[Draft for local development — approve official text in /admin before release]\n"
+        "NTOU Event Registration System — Personal Data Collection and Use Notice\n\n"
+        "1. Collector: National Taiwan Ocean University (NTOU) Event Registration System.\n"
+        "2. Purpose: Campus account registration, school email verification, event registration, "
+        "waitlist & attendance management, event change notifications, and system security/backups.\n"
+        "3. Categories of Personal Data: Name, school email (@ntou.edu.tw), identity (student/teacher/staff), "
+        "department or administrative office, grade (students only), irreversible password hash, "
+        "registration/attendance records, and consent version/timestamp.\n"
+        "4. Retention & Recipients: Retained while your account remains active. Event rosters are visible "
+        "only to authorized managers of the organizing unit and system administrators for official duties.\n"
+        "5. Your Rights: You may view, update your profile/password, or request account deletion under system rules. "
+        "Contact the system administrator via your school email for identity corrections.\n"
+        "6. Effect of Non-Consent: Declining this notice prevents account registration and event sign-up, "
+        "while public event browsing remains available."
+    ),
+    "faq": (
+        "[Draft for local development — keep aligned with active system rules]\n\n"
+        "[Registration & Verification]\n"
+        "Q: Who can sign up?\n"
+        "A: NTOU school email addresses (@ntou.edu.tw and subdomains). Complete email verification within 24 hours before signing in.\n\n"
+        "Q: What is the password policy?\n"
+        "A: At least 8 characters containing both letters and digits. Five consecutive failed logins lock the email for 10 minutes.\n\n"
+        "[Events, Waitlist & Cancellation]\n"
+        "Q: How do registration and waitlists work?\n"
+        "A: You can register during the open window if you meet eligibility rules and have no time conflicts. "
+        "When an event with waitlist enabled is full, you can join the waitlist for automatic promotion before the deadline.\n\n"
+        "Q: How do I cancel a registration?\n"
+        "A: Before the registration deadline, cancel directly on the event page. After the deadline (and before the event starts), "
+        "submit a cancellation request for the organizer to review (auto-approved if unreviewed for 72 hours or by event start).\n\n"
+        "[My Events & Check-in]\n"
+        "Q: Where can I see my upcoming events and attendance history?\n"
+        "A: Sign in and open 'My Events' to view upcoming registrations/waitlists and past attendance records."
+    ),
+}
 
 
 def ensure_documents(db):
@@ -124,9 +168,23 @@ def ensure_documents(db):
     contents = {kind: (DOCUMENT_DRAFTS / name).read_text(encoding="utf-8").strip()
                 for kind, name in DOCUMENT_FILES.items()}
     for kind, content in contents.items():
-        if db.scalar(select(PublishedDocument.id).where(PublishedDocument.kind == kind).limit(1)) is None:
-            db.add(PublishedDocument(kind=kind, version=1, content=content, published_at=utc_now()))
+        english = ENGLISH_DOCUMENT_DRAFTS.get(kind)
+        existing = db.scalar(select(PublishedDocument).where(PublishedDocument.kind == kind)
+                             .order_by(PublishedDocument.version.desc()).limit(1))
+        if existing is None:
+            db.add(PublishedDocument(kind=kind, version=1, content=content, content_en=english, published_at=utc_now()))
+        elif existing.content_en is None and english is not None:
+            existing.content_en = english
     db.flush()
+
+
+def ensure_demo_registration(db, user_id, event_id, **fields):
+    record = db.scalar(select(Registration).where(Registration.user_id == user_id, Registration.event_id == event_id))
+    if record is None:
+        record = Registration(user_id=user_id, event_id=event_id, **fields)
+        db.add(record)
+        db.flush()
+    return record
 
 
 def ensure_demo(db, units):
@@ -144,21 +202,108 @@ def ensure_demo(db, units):
             if db.get(UnitManager, (user.id, units[unit_name].id)) is None:
                 db.add(UnitManager(user_id=user.id, unit_id=units[unit_name].id))
     owner = {"資訊工程學系": people["manager@demo.ntou.edu.tw"], "吉他社": people["multi@demo.ntou.edu.tw"]}
-    for name, unit_name, capacity, opens_days, closes_days in DEMO_EVENTS:
+    events_by_name = {}
+    for name, unit_name, capacity, opens_days, closes_days in DEMO_UPCOMING_EVENTS:
         event = db.scalar(select(Event).where(Event.name == name))
         if event is None:
+            closes_at = now + timedelta(days=closes_days)
             event = Event(unit_id=units[unit_name].id, owner_id=owner[unit_name].id, name=name,
                           category="迎新" if "迎新" in name else "講座", location="海大資訊工程學系館",
                           description="僅供本機報名功能展示。", contact_information="events@demo.ntou.edu.tw",
                           notes="資料以建立當下的時間產生。", capacity=capacity,
                           starts_at=now + timedelta(days=3), ends_at=now + timedelta(days=3, hours=2),
                           registration_opens_at=now + timedelta(days=opens_days),
-                          registration_closes_at=now + timedelta(days=closes_days))
+                          registration_closes_at=closes_at,
+                          deadline_settled_at=closes_at if closes_days < 0 else None)
             db.add(event)
             db.flush()
-            if "已額滿" in name:
-                db.add(Registration(user_id=people["student2@demo.ntou.edu.tw"].id, event_id=event.id, registered_at=now))
+        if "已額滿" in name:
+            ensure_demo_registration(db, people["student2@demo.ntou.edu.tw"].id, event.id,
+                                     registered_at=now, revision=1)
+        events_by_name[name] = event
         print(f"活動 {event.id}: {event.name}")
+
+    # Compute dynamic Taiwan-local day boundaries so live check-in & post-event attendance work at any hour.
+    now_tw = now.replace(tzinfo=timezone.utc).astimezone(TAIWAN)
+    today_start = datetime.combine(now_tw.date(), datetime.min.time(), TAIWAN).astimezone(timezone.utc).replace(tzinfo=None)
+    today_end = max(today_start + timedelta(hours=23, minutes=59), now + timedelta(hours=1))
+
+    # Scenario 1: Today's ongoing event for live check-in & undo check-in (1 unrecorded, 1 present).
+    live_event = db.scalar(select(Event).where(Event.name == DEMO_LIVE_EVENT_NAME))
+    if live_event is None:
+        live_closes = today_start - timedelta(hours=1)
+        live_event = Event(
+            unit_id=units["資訊工程學系"].id, owner_id=owner["資訊工程學系"].id, name=DEMO_LIVE_EVENT_NAME,
+            category="工作坊", location="海大電資大樓 B101 教室",
+            description="供現場展示當日報到與撤銷報到功能。", contact_information="events@demo.ntou.edu.tw",
+            notes="活動當日開放現場報到。", capacity=25,
+            starts_at=today_start, ends_at=today_end,
+            registration_opens_at=today_start - timedelta(days=3), registration_closes_at=live_closes,
+            check_in_used=True, deadline_settled_at=live_closes,
+        )
+        db.add(live_event)
+        db.flush()
+    ensure_demo_registration(
+        db, people["student1@demo.ntou.edu.tw"].id, live_event.id,
+        registered_at=live_event.starts_at - timedelta(days=2),
+        status="registered", attendance_status="unrecorded", checked_in_at=None, revision=1,
+    )
+    ensure_demo_registration(
+        db, people["student3@demo.ntou.edu.tw"].id, live_event.id,
+        registered_at=live_event.starts_at - timedelta(days=2) + timedelta(minutes=10),
+        status="registered", attendance_status="present", checked_in_at=now, revision=1,
+    )
+    print(f"活動 {live_event.id}: {live_event.name}")
+
+    # Scenario 2: Yesterday's ended event for attendance history & 7-day post-event attendance correction.
+    ended_event = db.scalar(select(Event).where(Event.name == DEMO_ENDED_EVENT_NAME))
+    if ended_event is None:
+        yesterday_start = today_start - timedelta(days=1)
+        ended_starts = yesterday_start + timedelta(hours=14)
+        ended_ends = yesterday_start + timedelta(hours=16)
+        ended_closes = ended_starts - timedelta(days=1)
+        ended_event = Event(
+            unit_id=units["資訊工程學系"].id, owner_id=owner["資訊工程學系"].id, name=DEMO_ENDED_EVENT_NAME,
+            category="講座", location="海大行政大樓第一演講廳",
+            description="供現場展示個人歷史紀錄與結束後 7 天內出席修正。", contact_information="events@demo.ntou.edu.tw",
+            notes="已結束活動示範資料。", capacity=30,
+            starts_at=ended_starts, ends_at=ended_ends,
+            registration_opens_at=ended_starts - timedelta(days=5), registration_closes_at=ended_closes,
+            check_in_used=True, deadline_settled_at=ended_closes, attendance_settled_at=ended_ends,
+        )
+        db.add(ended_event)
+        db.flush()
+    ensure_demo_registration(
+        db, people["student1@demo.ntou.edu.tw"].id, ended_event.id,
+        registered_at=ended_event.starts_at - timedelta(days=3),
+        status="registered", attendance_status="present",
+        checked_in_at=ended_event.starts_at + timedelta(minutes=5), revision=1,
+    )
+    ensure_demo_registration(
+        db, people["student2@demo.ntou.edu.tw"].id, ended_event.id,
+        registered_at=ended_event.starts_at - timedelta(days=2),
+        status="registered", attendance_status="absent", checked_in_at=None, revision=1,
+    )
+    print(f"活動 {ended_event.id}: {ended_event.name}")
+
+    # Scenario 3: Pending cancellation request on a past-deadline event for 3-table JOIN review page.
+    closed_event = events_by_name[DEMO_CLOSED_EVENT_NAME]
+    closed_reg = ensure_demo_registration(
+        db, people["grad@demo.ntou.edu.tw"].id, closed_event.id,
+        registered_at=closed_event.registration_opens_at + timedelta(hours=2),
+        status="registered", attendance_status="unrecorded", revision=1,
+    )
+    existing_request = db.scalar(select(CancellationRequest).where(CancellationRequest.registration_id == closed_reg.id))
+    if existing_request is None and closed_reg.status == "registered":
+        submitted_at = max(closed_event.registration_closes_at + timedelta(minutes=10), now - timedelta(hours=1))
+        db.add(CancellationRequest(
+            registration_id=closed_reg.id,
+            active_registration_id=closed_reg.id,
+            reason="實驗室臨時指派海上觀測任務，無法出席，懇請核准取消報名。",
+            status="pending",
+            submitted_at=submitted_at,
+            auto_approve_at=min(submitted_at + timedelta(hours=72), closed_event.starts_at),
+        ))
 
 
 def main(argv=None):

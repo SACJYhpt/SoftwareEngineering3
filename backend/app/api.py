@@ -16,7 +16,7 @@ from sqlalchemy import inspect, select
 from . import services
 from . import r3
 from . import r4
-from .schemas import AccountDeletion, GradeConfirmation, PasswordChange, Preferences
+from .schemas import AccountDeletion, GradeConfirmation, PasswordChange, Preferences, UnitStatsResponse
 from .schemas import (AttendanceUpdate, CancellationActionRequest, CancellationReview, ConfirmedReason,
                       IdentityUpdate, ProfileUpdate, RegistrationSwitch)
 from .config import Settings
@@ -359,6 +359,10 @@ def create_app(settings=None):
     @app.get("/admin/units", tags=["系統管理"])
     def units(db=Depends(get_db), admin=Depends(required_admin)):
         return [dict(id=x.id, name=x.name, kind=x.kind, is_active=x.is_active) for x in db.scalars(select(Unit).order_by(Unit.id))]
+
+    @app.get("/admin/stats/units", response_model=UnitStatsResponse, tags=["系統管理"])
+    def admin_unit_stats(db=Depends(get_db), admin=Depends(required_admin)):
+        return services.unit_stats(db)
 
     @app.post("/admin/units", status_code=201, tags=["系統管理"])
     def create_unit(payload: UnitRequest, db=Depends(get_db), admin=Depends(required_admin)):

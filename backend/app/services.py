@@ -3,7 +3,7 @@ import hashlib
 import secrets
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, text, or_, update
+from sqlalchemy import and_, func, select, text, or_, update
 from sqlalchemy.exc import IntegrityError
 
 from .models import (AccountRequest, AccountToken, Event, EventType, LoginThrottle,
@@ -488,14 +488,17 @@ def manage_events(db, user):
 
 def registration_roster(db, event_id, user_id, keyword=None):
     event = managed_event(db, event_id, user_id)
-    rows = db.execute(select(Registration, User).join(User, User.id == Registration.user_id)
-                      .where(Registration.event_id == event_id, Registration.status == "registered")
-                      .order_by(Registration.registered_at, Registration.id)).all()
+    rows = db.execute(
+        select(Registration, User, Unit)
+        .join(User, User.id == Registration.user_id)
+        .outerjoin(Unit, Unit.id == User.department_id)
+        .where(Registration.event_id == event_id, Registration.status == "registered")
+        .order_by(Registration.registered_at, Registration.id)
+    ).all()
     items = []
-    for record, user in rows:
+    for record, user, department in rows:
         if keyword and keyword.casefold() not in user.name.casefold() and keyword.casefold() not in user.email.casefold():
             continue
-        department = db.get(Unit, user.department_id) if user.department_id else None
         items.append(dict(registration_id=record.id, name=user.name, email=user.email, identity=user.identity,
                           department=dict(id=department.id, name=department.name) if department else None,
                           grade=user.grade, registered_at=as_utc(record.registered_at),
@@ -715,3 +718,55 @@ def maintain_event_type(db, payload, type_id=None, delete=False):
             db.execute(update(Event).where(Event.category == previous).values(category=item.name))
     db.commit()
     return dict(deleted=True) if delete else dict(id=item.id, name=item.name, is_active=item.is_active)
+
+
+def unit_stats_query():
+    """Build the unit aggregation query without join fan-out on event capacities."""
+    event_registrations = (
+        select(
+            Registration.event_id.label("event_id"),
+            func.count(Registration.id).label("registered_count"),
+        )
+        .where(Registration.status == "registered")
+        .group_by(Registration.event_id)
+        .subquery("event_registrations")
+    )
+    event_count = func.count(Event.id).label("event_count")
+    registered_count = func.coalesce(func.sum(event_registrations.c.registered_count), 0).label("registered_count")
+    total_capacity = func.sum(Event.capacity).label("total_capacity")
+    avg_capacity = func.round(func.avg(Event.capacity), 1).label("avg_capacity")
+
+    return (
+        select(
+            Unit.id.label("unit_id"),
+            Unit.name.label("unit_name"),
+            Unit.kind.label("unit_kind"),
+            event_count,
+            registered_count,
+            total_capacity,
+            avg_capacity,
+        )
+        .outerjoin(Event, and_(Event.unit_id == Unit.id, Event.is_cancelled.is_(False)))
+        .outerjoin(event_registrations, event_registrations.c.event_id == Event.id)
+        .group_by(Unit.id, Unit.name, Unit.kind)
+        .having(func.count(Event.id) > 0)
+        .order_by(registered_count.desc(), event_count.desc(), Unit.id.asc())
+    )
+
+
+def unit_stats(db):
+    """Aggregate active (non-cancelled) events and formal registrations per unit."""
+    rows = db.execute(unit_stats_query()).all()
+    items = [
+        dict(
+            unit_id=row.unit_id,
+            unit_name=row.unit_name,
+            unit_kind=row.unit_kind,
+            event_count=int(row.event_count),
+            registered_count=int(row.registered_count),
+            total_capacity=int(row.total_capacity) if row.total_capacity is not None else None,
+            avg_capacity=round(float(row.avg_capacity), 1) if row.avg_capacity is not None else None,
+        )
+        for row in rows
+    ]
+    return dict(items=items)

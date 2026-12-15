@@ -379,3 +379,17 @@ class Preferences(BaseModel):
 class GradeConfirmation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     grade: int = Field(strict=True, ge=1, le=MAX_GRADE)
+
+
+class UnitStatItem(BaseModel):
+    unit_id: int
+    unit_name: str
+    unit_kind: Literal["department", "office", "club"]
+    event_count: int
+    registered_count: int
+    total_capacity: int | None
+    avg_capacity: float | None
+
+
+class UnitStatsResponse(BaseModel):
+    items: list[UnitStatItem]
