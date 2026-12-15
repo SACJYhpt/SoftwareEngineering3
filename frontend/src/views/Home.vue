@@ -13,8 +13,8 @@
                 <button class="btn" type="submit">{{ $t('m_0a4379b26417') }}</button>
             </div>
             <div class="filter-row">
-                <label><span><input type="checkbox" v-model="filters.open_only" true-value="1" false-value="" /> {{ $t('m_6bb7617760ea') }}</span></label>
-                <label><span><input type="checkbox" v-model="filters.include_past" true-value="1" false-value="" /> {{ $t('m_555f55458a6e') }}</span></label>
+                <label><span><input type="checkbox" v-model="filters.open_only" true-value="true" false-value="" /> {{ $t('m_6bb7617760ea') }}</span></label>
+                <label><span><input type="checkbox" v-model="filters.include_past" true-value="true" false-value="" /> {{ $t('m_555f55458a6e') }}</span></label>
                 <button type="button" class="btn btn-outline" @click="calendar = !calendar">{{ calendar ? $t('m_fccc413b657b') : $t('m_a2090c371243') }}</button>
                 <label>
                     {{ $t('m_c95fdf183d1c') }}
@@ -35,7 +35,6 @@
             </div>
         </form>
 
-        <p v-if="filters.include_past" class="alert alert-info">{{ $t('m_34623174a8cb') }}</p>
         <EventCalendar v-if="calendar" :filters="filters" />
         <template v-else>
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
@@ -74,13 +73,23 @@
     const route = useRoute()
     const router = useRouter()
 
-    // The search conditions live in the URL (?q=&type=&date_from=&date_to=), so a refreshed
-    // or shared link shows the same results (ER-US-B05).
+    const BOOLEAN_FILTERS = new Set(['open_only', 'include_past'])
+
+    function normalizeBooleanQuery(value) {
+        return value === 'true' || value === '1' ? 'true' : ''
+    }
+
+    // The search conditions live in the URL (?q=&type=&date_from=&date_to=&open_only=&include_past=),
+    // so a refreshed or shared link shows the same results (ER-US-B05, B06, B14).
     function filtersFromQuery(query) {
         const result = { ...EMPTY }
         for (const key of Object.keys(EMPTY)) {
             const value = query[key]
-            if (typeof value === 'string') result[key] = key === 'q' ? value.trim().slice(0, 200) : value
+            if (typeof value === 'string') {
+                result[key] = BOOLEAN_FILTERS.has(key)
+                    ? normalizeBooleanQuery(value)
+                    : key === 'q' ? value.trim().slice(0, 200) : value
+            }
         }
         return result
     }
@@ -100,7 +109,8 @@
     function query(offset) {
         const params = new URLSearchParams({ limit: PAGE_SIZE, offset })
         for (const [key, value] of Object.entries(filters)) {
-            if (value && !['open_only', 'include_past'].includes(key)) params.set(key, value)
+            if (!value) continue
+            params.set(key, BOOLEAN_FILTERS.has(key) ? 'true' : value)
         }
         return `/events?${params}`
     }
@@ -120,17 +130,8 @@
         try {
             const page = await request(query(0), { withTotal: true, guestRetry: true })
             if (current !== searchId) return // a newer search has started
-            let rows = page.data
-            if (filters.open_only) {
-                for (let offset = rows.length; offset < page.total; offset += PAGE_SIZE) {
-                    const next = await request(query(offset), { withTotal: true, guestRetry: true })
-                    if (current !== searchId) return
-                    rows = rows.concat(next.data)
-                }
-                rows = rows.filter(e => e.status === '開放中')
-            }
-            events.value = rows
-            total.value = filters.open_only ? rows.length : page.total
+            events.value = page.data
+            total.value = page.total
         } catch (e) {
             if (current === searchId) error.value = e.message
         } finally {
@@ -159,7 +160,10 @@
     }
 
     function sameAsUrl(values) {
-        return Object.keys(EMPTY).every((key) => (route.query[key] || '') === values[key])
+        return Object.keys(EMPTY).every((key) => {
+            const urlVal = BOOLEAN_FILTERS.has(key) ? normalizeBooleanQuery(route.query[key] || '') : (route.query[key] || '')
+            return urlVal === values[key]
+        })
     }
 
     function syncUrl() {

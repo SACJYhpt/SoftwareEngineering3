@@ -220,6 +220,7 @@
     "EVENT_NOT_FOUND": "Event not found.",
     "INVALID_CREDENTIALS": "Incorrect email or password.",
     "ACCOUNT_HAS_MANAGEMENT_ROLE": "Ask an administrator to remove your management permissions first.",
+    "ACCOUNT_HAS_LOCKED_REGISTRATIONS": "A registration has closed for an unfinished event. Complete its cancellation request first.",
     "NETWORK_ERROR": "Cannot connect to the server. Check your connection."
   },
   "idleCountdown": "{seconds} seconds remaining",
@@ -248,5 +249,20 @@
   "m_1c9fcf3c952c": "Undergraduate year 3",
   "m_9175be10206f": "Undergraduate year 4",
   "m_9370cc387f81": "Graduate year 1",
-  "m_cda3e7abed14": "Graduate year 2"
+  "m_cda3e7abed14": "Graduate year 2",
+  "m_admin_tab_users": "Users & permissions",
+  "m_admin_tab_stats": "Unit statistics",
+  "m_admin_tab_documents": "Documents",
+  "m_admin_tab_audit": "Audit logs",
+  "m_admin_tab_emails": "Email outbox",
+  "m_admin_tab_backups": "Backups",
+  "m_unit_stats_desc": "Aggregates active (non-cancelled) events, confirmed registrations, and capacity limits per unit.",
+  "m_unit_stats_empty": "No unit statistics with active events yet.",
+  "m_unit_stats_col_unit": "Unit name",
+  "m_unit_stats_col_events": "Active events",
+  "m_unit_stats_col_registered": "Confirmed registrations",
+  "m_unit_stats_col_total_cap": "Total capacity",
+  "m_unit_stats_col_avg_cap": "Average capacity",
+  "m_unit_stats_unlimited": "Unlimited",
+  "m_delete_account_desc": "Account deletion is irreversible. Open registrations will be cancelled automatically; historical attendance and anonymized audit logs are retained."
 }

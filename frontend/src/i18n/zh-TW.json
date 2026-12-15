@@ -233,5 +233,20 @@
   "m_1c9fcf3c952c": "大學部 3 年級",
   "m_9175be10206f": "大學部 4 年級",
   "m_9370cc387f81": "研究所 1 年級",
-  "m_cda3e7abed14": "研究所 2 年級"
+  "m_cda3e7abed14": "研究所 2 年級",
+  "m_admin_tab_users": "使用者與權限",
+  "m_admin_tab_stats": "單位統計",
+  "m_admin_tab_documents": "公告文件",
+  "m_admin_tab_audit": "稽核紀錄",
+  "m_admin_tab_emails": "寄信紀錄",
+  "m_admin_tab_backups": "備份",
+  "m_unit_stats_desc": "統計各單位未取消之有效活動總數、正式報名總人數與名額上限（僅列出有有效活動之單位）。",
+  "m_unit_stats_empty": "目前尚無有效活動的單位統計資料。",
+  "m_unit_stats_col_unit": "單位名稱",
+  "m_unit_stats_col_events": "有效活動數",
+  "m_unit_stats_col_registered": "正式報名總人數",
+  "m_unit_stats_col_total_cap": "總名額上限",
+  "m_unit_stats_col_avg_cap": "平均名額上限",
+  "m_unit_stats_unlimited": "不限名額",
+  "m_delete_account_desc": "刪除不可復原。尚未截止的報名會自動取消並釋出名額；歷史出席與匿名稽核紀錄依系統規則保留。"
 }
