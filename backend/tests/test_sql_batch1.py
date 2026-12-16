@@ -5,6 +5,8 @@
 - init_data.py --demo English documents and live demo scenarios (idempotent across Taiwan hours)
 """
 from datetime import datetime, timedelta
+from pathlib import Path
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +15,7 @@ from sqlalchemy import event as sql_event, func, select
 import init_data
 from app.api import create_app
 from app.config import Settings
-from app.database import build_database
+from app.database import Base, build_database
 from app.models import CancellationRequest, Event, PublishedDocument, Registration, Unit, User
 from app.security import hash_password, issue_token
 from app.services import unit_stats_query, utc_now
@@ -398,3 +400,21 @@ def test_demo_seed_english_documents_and_three_live_scenarios_are_idempotent(tmp
 
         # Re-running init_data --demo after approval must remain idempotent and not fail unique constraints.
         init_data.main(["--demo"])
+
+
+# ---- 5. Batch 3 exported MySQL 8.0 DDL & compose.yaml verification --------------
+
+
+def test_exported_r4_mysql_ddl_and_compose_mysql80():
+    backend_root = Path(__file__).resolve().parents[1]
+    compose_text = (backend_root / "compose.yaml").read_text(encoding="utf-8")
+    assert "image: mysql:8.0" in compose_text
+
+    ddl_text = (backend_root / "docs" / "schema-r4-mysql.sql").read_text(encoding="utf-8")
+    exported_tables = re.findall(r"^CREATE TABLE (\w+) \(", ddl_text, flags=re.MULTILINE)
+    assert len(exported_tables) == 20
+    assert set(exported_tables) == set(Base.metadata.tables)
+    assert ddl_text.count("PRIMARY KEY (") == 20
+    assert ddl_text.count(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;") == 20
+    assert ddl_text.count("FOREIGN KEY(") == 19
+
