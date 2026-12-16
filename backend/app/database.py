@@ -1,3 +1,5 @@
+import os
+
 from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -19,9 +21,12 @@ def schema_is_current(engine):
 
 
 def build_database(url: str):
-    options = {"pool_pre_ping": True}
+    echo = os.getenv("SQL_ECHO", "").strip() == "1"
+    options = {"pool_pre_ping": True, "echo": echo}
     if make_url(url).get_backend_name() == "sqlite":
         options["connect_args"] = {"check_same_thread": False, "timeout": 30}
+    else:
+        options["pool_recycle"] = 1800
     engine = create_engine(url, **options)
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")

@@ -85,7 +85,7 @@
                 <button v-if="event.status !== '已結束' && event.status !== '報名未開始'" :class="['btn', 'btn-large', action.kind]" :disabled="!action.enabled || submitting || switching" @click="onPrimaryAction">
                     {{ submitting ? '送出中…' : action.label }}
                 </button>
-                <button v-if="event.status === '報名未開始'" class="btn btn-outline" :disabled="followBusy" @click="toggleFollow">{{ event.is_followed ? $t('m_73eb95c8de75') : $t('m_7cad50b4ed29') }}</button>
+                <button v-if="event.status === '報名未開始'" class="btn btn-outline" type="button" data-testid="follow-toggle" :disabled="followBusy" @click="toggleFollow">{{ event.is_following ? $t('m_73eb95c8de75') : $t('m_7cad50b4ed29') }}</button>
                 <p v-if="followError" role="alert">{{ followError }}</p>
                 <p v-if="isWaitlistedStatus(event.my_registration_status)" class="alert alert-waitlist">
                     {{ myWaitlistPosition ? `候補第 ${myWaitlistPosition} 位` : '候補中' }}
@@ -177,11 +177,17 @@
     const event = ref(null)
     const followBusy = ref(false), followError = ref('')
     async function toggleFollow() {
-        if (!isLoggedIn.value) { router.push({path:'/login',query:{redirect:route.fullPath}}); return }
-        const id=event.value.id, followed=event.value.is_followed
-        followBusy.value=true; followError.value=''
-        try { await request(`/events/${id}/follow`,{method:followed?'DELETE':'POST'}); if(event.value?.id===id) event.value.is_followed=!followed }
-        catch(e){followError.value=e.status===404||e.status===405?'目前後端尚未提供關注功能':e.message} finally {followBusy.value=false}
+        if (!isLoggedIn.value) { router.push({ path: '/login', query: { redirect: route.fullPath } }); return }
+        const id = event.value.id, following = Boolean(event.value.is_following)
+        followBusy.value = true; followError.value = ''
+        try {
+            const result = await request(`/events/${id}/follow`, { method: following ? 'DELETE' : 'PUT' })
+            if (event.value?.id === id) event.value.is_following = result?.is_following ?? !following
+        } catch (e) {
+            followError.value = e.message
+        } finally {
+            followBusy.value = false
+        }
     }
     const loading = ref(true)
     const loadError = ref(null)

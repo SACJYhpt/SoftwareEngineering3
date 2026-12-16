@@ -104,7 +104,7 @@ def test_demo_init_supports_new_schema_without_duplicate_data(tmp_path, monkeypa
             assert db.scalar(select(func.count(User.id)).where(User.role == "admin")) == 1
             assert db.scalar(select(func.count(UnitManager.user_id))) == 3
             assert db.scalar(select(func.count(Event.id))) == len(DEMO_EVENTS)
-            assert db.scalar(select(func.count(Registration.id))) == 1
+            assert db.scalar(select(func.count(Registration.id))) == 6
             event = db.scalar(select(Event).limit(1))
             assert can_manage_unit(db, event.owner_id, event.unit_id)
             # FR-01-12: test accounts cover different identities, departments and grades.

@@ -4,7 +4,7 @@
         <div class="tabs" role="tablist">
             <button v-for="item in TABS" :key="item.key" role="tab" :aria-selected="tab === item.key"
                     :class="{ active: tab === item.key }" @click="tab = item.key">
-                {{ item.label }}
+                {{ $tr(item.label) }}
             </button>
         </div>
         <KeepAlive>
@@ -23,11 +23,13 @@
     import AdminEmails from '../components/admin/AdminEmails.vue'
     import AdminBackups from '../components/admin/AdminBackups.vue'
     import AdminAuditLogs from '../components/admin/AdminAuditLogs.vue'
+    import AdminUnitStats from '../components/admin/AdminUnitStats.vue'
 
     const TABS = [
         { key: 'users', label: '使用者與權限', component: AdminUsers }, // ER-US-I01、I02、I12
         { key: 'units', label: '單位', component: AdminUnits }, // ER-US-I06
         { key: 'types', label: '活動類型', component: AdminEventTypes }, // ER-US-I05
+        { key: 'stats', label: '單位統計', component: AdminUnitStats }, // SQL 單位活動與報名聚合統計
         { key: 'documents', label: '公告文件', component: AdminDocuments }, // ER-US-A02、B17、I16
         { key: 'audit', label: '稽核紀錄', component: AdminAuditLogs }, // ER-US-J01
         { key: 'emails', label: '寄信紀錄', component: AdminEmails }, // ER-US-J02
