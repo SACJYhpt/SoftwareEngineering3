@@ -6,7 +6,7 @@
             <label for="unit" class="required">{{ $t('m_7c32aa450283') }}</label>
             <select id="unit" v-model="form.unit_id" :disabled="unitLocked">
                 <option disabled value="">{{ $t('m_9d72e0df80ca') }}</option>
-                <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ $tr(unit.name) }}</option>
             </select>
             <span v-if="unitLocked && editing" class="hint">{{ $tr('活動建立後不能更改主辦單位。') }}</span>
             <span v-if="errors.unit_id" class="error">{{ $tr(errors.unit_id) }}</span>
@@ -20,7 +20,7 @@
             <label for="type" class="required">{{ $t('m_c95fdf183d1c') }}</label>
             <select id="type" v-model="form.type">
                 <option disabled value="">{{ $t('m_9d72e0df80ca') }}</option>
-                <option v-for="item in typeOptions" :key="item.name" :value="item.name">{{ item.name }}</option>
+                <option v-for="item in typeOptions" :key="item.name" :value="item.name">{{ $tr(item.name) }}</option>
             </select>
             <span v-if="errors.type" class="error">{{ $tr(errors.type) }}</span>
         </div>
@@ -129,7 +129,7 @@
                 <div class="checkbox-grid">
                     <label v-for="unit in departments" :key="unit.id" class="checkbox-option">
                         <input v-model="form.eligibility_department_ids" type="checkbox" :value="unit.id" />
-                        <span>{{ unit.name }}</span>
+                        <span>{{ $tr(unit.name) }}</span>
                     </label>
                 </div>
             </div>
@@ -138,7 +138,7 @@
                 <div class="checkbox-grid">
                     <label v-for="unit in offices" :key="unit.id" class="checkbox-option">
                         <input v-model="form.eligibility_department_ids" type="checkbox" :value="unit.id" />
-                        <span>{{ unit.name }}</span>
+                        <span>{{ $tr(unit.name) }}</span>
                     </label>
                 </div>
             </div>

@@ -29,7 +29,7 @@
             <section class="panel info">
                 <div class="badges">
                     <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span>
-                    <span class="badge badge-muted">{{ event.type }}</span>
+                    <span class="badge badge-muted">{{ $tr(event.type) }}</span>
                 </div>
                 <h1 class="title">{{ event.name }}</h1>
                 <dl class="facts">
@@ -38,7 +38,7 @@
                     <dt>{{ $t('m_4260682efe89') }}</dt>
                     <dd><EventMap :event="event" /></dd>
                     <dt>{{ $t('m_7c32aa450283') }}</dt>
-                    <dd><router-link :to="`/units/${event.unit.id}`">{{ event.unit.name }}</router-link></dd>
+                    <dd><router-link :to="`/units/${event.unit.id}`">{{ $tr(event.unit.name) }}</router-link></dd>
                     <dt>{{ $t('m_d7d0ef3dfdea') }}</dt>
                     <dd>{{ event.contact_information }}</dd>
                     <dt>{{ $t('m_517f674f2d54') }}</dt>

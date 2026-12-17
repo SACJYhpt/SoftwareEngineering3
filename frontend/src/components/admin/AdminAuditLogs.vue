@@ -225,7 +225,7 @@
 
     function unitName(unitId) {
         if (unitId == null) return '—'
-        return unitNameMap.value[unitId] || tr('單位 #{0}', [unitId])
+        return tr(unitNameMap.value[unitId]) || tr('單位 #{0}', [unitId])
     }
 
     function formatTarget(log) {

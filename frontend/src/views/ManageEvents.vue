@@ -7,14 +7,14 @@
                 <router-link class="btn" to="/events/new">{{ $t('m_f6c739323d67') }}</router-link>
             </div>
         </div>
-        <p class="muted">{{ $tr('列出你所屬單位的所有活動，包含同單位其他管理者建立的活動 (單位：{0})。', [managedUnits.map((u) => u.name).join('、')]) }}</p>
+        <p class="muted">{{ $tr('列出你所屬單位的所有活動，包含同單位其他管理者建立的活動 (單位：{0})。', [managedUnits.map((u) => $tr(u.name)).join('、')]) }}</p>
 
         <div class="filters">
             <label>
                 {{ $t('m_4ce0ee8cc0b2') }}
                 <select v-model="unitFilter">
                     <option value="">{{ $t('m_12558bf4bf6f') }}</option>
-                    <option v-for="unit in managedUnits" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                    <option v-for="unit in managedUnits" :key="unit.id" :value="unit.id">{{ $tr(unit.name) }}</option>
                 </select>
             </label>
             <label class="check">
@@ -52,7 +52,7 @@
                 <tbody>
                     <tr v-for="event in visible" :key="event.id">
                         <td><router-link :to="`/events/${event.id}`">{{ event.name }}</router-link></td>
-                        <td>{{ event.unit.name }}</td>
+                        <td>{{ $tr(event.unit.name) }}</td>
                         <td>{{ formatDateTime(event.start_time) }}</td>
                         <td><span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span></td>
                         <td class="count">{{ capacityText(event) }}</td>

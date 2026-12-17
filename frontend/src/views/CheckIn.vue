@@ -66,7 +66,7 @@
                         <span class="selection-label">{{ $tr('已選擇對象') }}</span>
                         <strong class="selection-name">{{ selectedPerson.name }}</strong>
                         <span class="muted selection-detail">
-                            {{ selectedPerson.department ? selectedPerson.department.name : '—' }}｜{{ selectedPerson.email }}
+                            {{ selectedPerson.department ? $tr(selectedPerson.department.name) : '—' }}｜{{ selectedPerson.email }}
                         </span>
                     </template>
                     <span v-else class="muted">{{ $tr('請先從下方清單點選一位正式報名者，再點擊「確認報到」。') }}</span>
@@ -120,7 +120,7 @@
                                     </span>
                                 </div>
                                 <div class="person-meta">
-                                    <span>{{ $tr('系所／單位：{0}', [person.department ? person.department.name : '—']) }}</span>
+                                    <span>{{ $tr('系所／單位：{0}', [person.department ? $tr(person.department.name) : '—']) }}</span>
                                     <span class="person-email">{{ person.email }}</span>
                                     <span v-if="person.attendance_status === 'present' && person.checked_in_at" class="checked-time">
                                         {{ $tr('報到時間：{0}', [formatDateTime(person.checked_in_at)]) }}

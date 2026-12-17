@@ -23,7 +23,7 @@
                         <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span>
                         <router-link :to="`/events/${event.id}`" class="name">{{ event.name }}</router-link>
                         <p class="muted">📅 {{ formatRange(event.start_time, event.end_time) }}</p>
-                        <p class="muted">📍 {{ event.location }}　🏫 {{ event.unit.name }}</p>
+                        <p class="muted">📍 {{ event.location }}　🏫 {{ $tr(event.unit.name) }}</p>
                         <p class="muted">{{ $tr('取消期限：{0} 前', [formatDateTime(event.registration_deadline)]) }}</p>
                     </div>
                     <div class="actions">
@@ -61,7 +61,7 @@
                         <tr v-for="event in history" :key="event.id">
                             <td><router-link :to="`/events/${event.id}`">{{ event.name }}</router-link></td>
                             <td>{{ formatDateTime(event.start_time) }}</td>
-                            <td>{{ event.unit.name }}</td>
+                            <td>{{ $tr(event.unit.name) }}</td>
                             <td>
                                 <span :class="['badge', 'badge-' + attendanceTone(event.attendance_status)]">
                                     {{ attendanceLabel(event.attendance_status) }}

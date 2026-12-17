@@ -20,7 +20,7 @@
                     {{ $t('m_c95fdf183d1c') }}
                     <select v-model="filters.type">
                         <option value="">{{ $t('m_e60f5834f6e8') }}</option>
-                        <option v-for="item in types" :key="item.id" :value="item.name">{{ item.name }}</option>
+                        <option v-for="item in types" :key="item.id" :value="item.name">{{ $tr(item.name) }}</option>
                     </select>
                 </label>
                 <label>

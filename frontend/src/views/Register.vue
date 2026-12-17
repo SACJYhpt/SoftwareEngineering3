@@ -35,7 +35,7 @@
                 <label for="department" class="required">{{ $tr(unitLabel) }}</label>
                 <select id="department" v-model="form.department_id" :disabled="!form.identity">
                     <option disabled value="">{{ form.identity ? $t('m_9d72e0df80ca') : $t('m_dc0564c85845') }}</option>
-                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ $tr(unit.name) }}</option>
                 </select>
                 <span v-if="errors.department_id" class="error">{{ $tr(errors.department_id) }}</span>
             </div>

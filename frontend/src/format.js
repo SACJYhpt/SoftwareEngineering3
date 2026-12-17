@@ -54,12 +54,12 @@ function resolveDepartmentNames(event, unitNameMap = null) {
     ? event.eligibility_department_ids.map((id) => unitNameMap[id]).filter(Boolean)
     : []
   if (mappedNames.length === event.eligibility_department_ids.length) {
-    return mappedNames.join('／')
+    return mappedNames.map((name) => tr(name)).join('／')
   }
   const fromBackend = typeof event.eligibility_description === 'string'
     ? event.eligibility_description.split('；').find((seg) => seg.startsWith('系所／單位：'))
     : null
-  if (fromBackend) return fromBackend.slice('系所／單位：'.length)
+  if (fromBackend) return fromBackend.slice('系所／單位：'.length).split('／').map((name) => tr(name)).join('／')
   return event.eligibility_department_ids.map((id) => tr('單位 #{0}', [id])).join('／')
 }
 

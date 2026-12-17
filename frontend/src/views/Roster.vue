@@ -50,7 +50,7 @@
                             <td>{{ person.name }}</td>
                             <td>{{ person.email }}</td>
                             <td>{{ $tr(IDENTITY_LABELS[person.identity]) || '—' }}</td>
-                            <td>{{ person.department ? person.department.name : '—' }}</td>
+                            <td>{{ person.department ? $tr(person.department.name) : '—' }}</td>
                             <td>{{ person.grade || '—' }}</td>
                             <td>{{ formatDateTime(person.registered_at) }}</td>
                             <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'registered')">{{ $tr('移出') }}</button></td>
@@ -68,7 +68,7 @@
                                 <td>{{ person.waitlist_position ?? index + 1 }}</td>
                                 <td>{{ person.name }}</td><td>{{ person.email }}</td>
                                 <td>{{ $tr(IDENTITY_LABELS[person.identity]) || '—' }}</td>
-                                <td>{{ person.department?.name || '—' }}</td><td>{{ person.grade || '—' }}</td>
+                                <td>{{ $tr(person.department?.name) || '—' }}</td><td>{{ person.grade || '—' }}</td>
                                 <td>{{ formatDateTime(person.waitlisted_at || person.registered_at) }}</td>
                                 <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'waitlisted')">{{ $tr('移出') }}</button></td>
                             </tr>

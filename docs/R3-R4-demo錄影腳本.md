@@ -142,7 +142,7 @@ powershell -ExecutionPolicy Bypass -File .\start-test.ps1 -Database demo-1.db
 
 | 操作 | 旁白 |
 |---|---|
-| 右上角切成 English → **停 2 秒** | 系統支援英文介面，按鈕、狀態和錯誤訊息都會切換。 |
+| 右上角切成 English → **停 2 秒** | 系統支援英文介面，按鈕、狀態、活動類型和單位名稱都會切換。 |
 | 點「My events」 | 主辦單位輸入的活動內容則保留原文。 |
 
 ### 第 9 幕　刪除帳號（5:10–5:35）｜分頁 1

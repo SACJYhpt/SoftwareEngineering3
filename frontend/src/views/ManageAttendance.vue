@@ -64,7 +64,7 @@
                         <tr v-for="(person, index) in registrations" :key="person.registration_id">
                             <td>{{ index + 1 }}</td>
                             <td>{{ person.name }}</td>
-                            <td>{{ person.department ? person.department.name : '—' }}</td>
+                            <td>{{ person.department ? $tr(person.department.name) : '—' }}</td>
                             <td>{{ person.email }}</td>
                             <td>
                                 <span :class="['badge', 'badge-' + attendanceTone(person.attendance_status)]">

@@ -33,7 +33,7 @@
                     <select id="profile-department" v-model="form.department_id" :disabled="loadingUnits || submitting"
                         @change="departmentInactiveNotice = ''">
                         <option disabled value="">{{ loadingUnits ? $t('m_c38b87dd6ecf') : $t('m_9d72e0df80ca') }}</option>
-                        <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                        <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ $tr(unit.name) }}</option>
                     </select>
                     <span v-if="departmentInactiveNotice" class="hint">{{ departmentInactiveNotice }}</span>
                     <span v-if="errors.department_id" class="error">{{ $tr(errors.department_id) }}</span>

@@ -10,7 +10,7 @@
                 {{ $t('m_4ce0ee8cc0b2') }}
                 <select v-model="filters.unit_id">
                     <option value="">{{ $t('m_12558bf4bf6f') }}</option>
-                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}{{ unit.is_active ? '' : $tr('（停用）') }}</option>
+                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ $tr(unit.name) }}{{ unit.is_active ? '' : $tr('（停用）') }}</option>
                 </select>
             </label>
             <label>
@@ -55,21 +55,21 @@
                                     </button>
                                 </div>
                             </td>
-                            <td>{{ user.department ? user.department.name : '—' }}</td>
+                            <td>{{ user.department ? $tr(user.department.name) : '—' }}</td>
                             <td class="nowrap">{{ $tr(ROLE_LABELS[user.role]) }}</td>
                             <td class="units-col">
                                 <span v-if="user.role === 'admin'" class="muted">{{ $tr('系統管理員不可透過此處變更') }}</span>
                                 <template v-else>
                                     <div v-if="user.managed_units.length" class="chips">
                                         <span v-for="unit in user.managed_units" :key="unit.id" class="chip">
-                                            {{ unit.name }}
-                                            <button type="button" :aria-label="$tr('取消 {0} 的管理資格', [unit.name])" :disabled="busy" @click="revoke(user, unit)">✕</button>
+                                            {{ $tr(unit.name) }}
+                                            <button type="button" :aria-label="$tr('取消 {0} 的管理資格', [$tr(unit.name)])" :disabled="busy" @click="revoke(user, unit)">✕</button>
                                         </span>
                                     </div>
                                     <div class="assign">
                                         <select v-model="assignChoice[user.id]" :aria-label="$tr('指派 {0} 管理的單位', [user.name])">
                                             <option value="">{{ $tr('指派單位…') }}</option>
-                                            <option v-for="unit in assignable(user)" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                                            <option v-for="unit in assignable(user)" :key="unit.id" :value="unit.id">{{ $tr(unit.name) }}</option>
                                         </select>
                                         <button class="btn btn-outline btn-small" type="button" :disabled="!assignChoice[user.id] || busy" @click="assign(user)">{{ $tr('指派') }}</button>
                                     </div>
@@ -152,7 +152,7 @@
 
     // Grants take effect on the user's next request (ER-US-I02).
     async function change(user, unit, assignIt) {
-        const names = [user.name, unit.name]
+        const names = [user.name, tr(unit.name)]
         const question = assignIt
             ? tr('確定要指派「{0}」為「{1}」的活動管理者嗎？', names)
             : tr('確定要取消「{0}」為「{1}」的活動管理者嗎？', names)

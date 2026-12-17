@@ -30,7 +30,7 @@
                             {{ form.identity === 'staff' ? $tr('請選擇啟用中的行政單位…') : $tr('請選擇啟用中的系所…') }}
                         </option>
                         <option v-for="unit in availableUnits" :key="unit.id" :value="String(unit.id)">
-                            {{ unit.name }}
+                            {{ $tr(unit.name) }}
                         </option>
                     </select>
                     <span class="hint">
@@ -137,7 +137,7 @@
     const beforeSummary = computed(() => {
         if (!props.user) return '—'
         const idLabel = tr(IDENTITY_LABELS[props.user.identity]) || props.user.identity || '—'
-        const deptName = props.user.department ? props.user.department.name : tr('未設定單位')
+        const deptName = props.user.department ? tr(props.user.department.name) : tr('未設定單位')
         if (props.user.identity === 'student') {
             const gradeNote = props.user.grade != null ? gradeLabel(props.user.grade) : tr('原年級未知（後端列表未提供）')
             return `${idLabel}（${deptName}，${gradeNote}）`
