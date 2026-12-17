@@ -71,25 +71,27 @@
                                     {{ attendanceLabel(person.attendance_status) }}
                                 </span>
                             </td>
-                            <td v-if="canEdit" class="ops">
-                                <button
-                                    :class="['btn', 'btn-small', person.attendance_status === 'present' ? '' : 'btn-outline']"
-                                    type="button"
-                                    :data-testid="`mark-present-${person.registration_id}`"
-                                    :disabled="busyId !== null || person.attendance_status === 'present'"
-                                    @click="updateStatus(person, 'present')"
-                                >
-                                    {{ busyId === person.registration_id ? $tr('更新中…') : $tr('出席') }}
-                                </button>
-                                <button
-                                    :class="['btn', 'btn-small', person.attendance_status === 'absent' ? 'btn-danger' : 'btn-outline btn-danger-outline']"
-                                    type="button"
-                                    :data-testid="`mark-absent-${person.registration_id}`"
-                                    :disabled="busyId !== null || person.attendance_status === 'absent'"
-                                    @click="updateStatus(person, 'absent')"
-                                >
-                                    {{ busyId === person.registration_id ? $tr('更新中…') : $tr('缺席') }}
-                                </button>
+                            <td v-if="canEdit">
+                                <div class="ops">
+                                    <button
+                                        :class="['btn', 'btn-small', person.attendance_status === 'present' ? '' : 'btn-outline']"
+                                        type="button"
+                                        :data-testid="`mark-present-${person.registration_id}`"
+                                        :disabled="busyId !== null || person.attendance_status === 'present'"
+                                        @click="updateStatus(person, 'present')"
+                                    >
+                                        {{ busyId === person.registration_id ? $tr('更新中…') : $tr('出席') }}
+                                    </button>
+                                    <button
+                                        :class="['btn', 'btn-small', person.attendance_status === 'absent' ? 'btn-danger' : 'btn-outline btn-danger-outline']"
+                                        type="button"
+                                        :data-testid="`mark-absent-${person.registration_id}`"
+                                        :disabled="busyId !== null || person.attendance_status === 'absent'"
+                                        @click="updateStatus(person, 'absent')"
+                                    >
+                                        {{ busyId === person.registration_id ? $tr('更新中…') : $tr('缺席') }}
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     </tbody>

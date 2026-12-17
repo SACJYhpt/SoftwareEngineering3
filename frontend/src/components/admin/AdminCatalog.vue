@@ -34,19 +34,23 @@
                             <td>
                                 <label class="check"><input v-model="editing.is_active" type="checkbox" /> {{ $t('m_ce6c3dc32674') }}</label>
                             </td>
-                            <td class="ops">
-                                <button class="btn btn-small" type="button" :disabled="busy || !editing.name" @click="save">{{ $t('m_c7b0321049d5') }}</button>
-                                <button class="btn btn-outline btn-small" type="button" @click="editing = null">{{ $t('m_4d0b4688c787') }}</button>
+                            <td>
+                                <div class="ops">
+                                    <button class="btn btn-small" type="button" :disabled="busy || !editing.name" @click="save">{{ $t('m_c7b0321049d5') }}</button>
+                                    <button class="btn btn-outline btn-small" type="button" @click="editing = null">{{ $t('m_4d0b4688c787') }}</button>
+                                </div>
                             </td>
                         </template>
                         <template v-else>
                             <td>{{ item.name }}</td>
                             <td v-if="withKind">{{ $tr(UNIT_KIND_LABELS[item.kind]) }}</td>
                             <td><span :class="['badge', item.is_active ? 'badge-ok' : 'badge-muted']">{{ item.is_active ? $t('m_ce6c3dc32674') : $t('m_d989e55188c9') }}</span></td>
-                            <td class="ops">
-                                <button class="btn btn-outline btn-small" type="button" @click="editing = { ...item }">{{ $t('m_bad46aea44dc') }}</button>
-                                <button class="btn btn-outline btn-small" type="button" :disabled="busy" @click="toggle(item)">{{ item.is_active ? $t('actionDisable') : $t('actionEnable') }}</button>
-                                <button class="btn btn-outline btn-small" type="button" :disabled="busy" @click="remove(item)">{{ $t('m_a48f5d05a68f') }}</button>
+                            <td>
+                                <div class="ops">
+                                    <button class="btn btn-outline btn-small" type="button" @click="editing = { ...item }">{{ $t('m_bad46aea44dc') }}</button>
+                                    <button class="btn btn-outline btn-small" type="button" :disabled="busy" @click="toggle(item)">{{ item.is_active ? $t('actionDisable') : $t('actionEnable') }}</button>
+                                    <button class="btn btn-outline btn-small" type="button" :disabled="busy" @click="remove(item)">{{ $t('m_a48f5d05a68f') }}</button>
+                                </div>
                             </td>
                         </template>
                     </tr>

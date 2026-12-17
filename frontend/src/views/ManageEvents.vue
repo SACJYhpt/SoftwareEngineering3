@@ -55,17 +55,19 @@
                         <td>{{ event.unit.name }}</td>
                         <td>{{ formatDateTime(event.start_time) }}</td>
                         <td><span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span></td>
-                        <td>{{ capacityText(event) }}</td>
-                        <td class="ops">
-                            <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/registrations`">{{ $t('m_84b69b48275d') }}</router-link>
-                            <router-link v-if="editable(event)" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/check-in`">{{ $t('m_1d117e9eea3f') }}</router-link>
-                            <router-link v-if="event.status === '已結束'" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/attendance`">{{ $t('m_e60bdd7119c2') }}</router-link>
-                            <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/cancellation-requests`">{{ $t('m_40bc79c44b8e') }}</router-link>
-                            <template v-if="editable(event)">
-                                <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/edit`">{{ $t('m_c9c77517fe85') }}</router-link>
-                                <button class="btn btn-outline btn-small" type="button" @click="startCancel(event)">{{ $t('m_9de5057e4f5b') }}</button>
-                            </template>
-                            <button v-if="event.status !== '已取消'" class="btn btn-outline btn-small" type="button" @click="downloadQr(event)">QR Code</button>
+                        <td class="count">{{ capacityText(event) }}</td>
+                        <td>
+                            <div class="ops">
+                                <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/registrations`">{{ $t('m_84b69b48275d') }}</router-link>
+                                <router-link v-if="editable(event)" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/check-in`">{{ $t('m_1d117e9eea3f') }}</router-link>
+                                <router-link v-if="event.status === '已結束'" class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/attendance`">{{ $t('m_e60bdd7119c2') }}</router-link>
+                                <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/cancellation-requests`">{{ $t('m_40bc79c44b8e') }}</router-link>
+                                <template v-if="editable(event)">
+                                    <router-link class="btn btn-outline btn-small" :to="`/manage/events/${event.id}/edit`">{{ $t('m_c9c77517fe85') }}</router-link>
+                                    <button class="btn btn-outline btn-small" type="button" @click="startCancel(event)">{{ $t('m_9de5057e4f5b') }}</button>
+                                </template>
+                                <button v-if="event.status !== '已取消'" class="btn btn-outline btn-small" type="button" @click="downloadQr(event)">QR Code</button>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
@@ -174,6 +176,9 @@
         padding: 6px 8px;
         border: 1px solid var(--border);
         border-radius: 6px;
+    }
+    .count {
+        white-space: nowrap;
     }
     .ops {
         display: flex;
