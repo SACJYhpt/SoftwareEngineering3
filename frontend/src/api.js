@@ -7,7 +7,7 @@ const BASE = import.meta.env.VITE_API_BASE || '/api'
 
 export class ApiError extends Error {
   constructor(status, code, message, fieldErrors = {}, detail = {}) {
-    super(errorText(code, message))
+    super(errorText(code, message, detail))
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors

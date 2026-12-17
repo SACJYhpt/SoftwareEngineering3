@@ -49,7 +49,7 @@
                 <EventCard v-for="event in events" :key="event.id" :event="event" />
             </div>
             <div class="more">
-                <p class="muted">已顯示 {{ events.length }} / {{ total }} 個活動</p>
+                <p class="muted">{{ $tr('已顯示 {0} / {1} 個活動', [events.length, total]) }}</p>
                 <button v-if="events.length < total" class="btn btn-outline" :disabled="loadingMore" @click="loadMore">
                     {{ loadingMore ? $t('m_c38b87dd6ecf') : $t('m_0ff983d5aa98') }}
                 </button>
@@ -66,6 +66,7 @@
     import { request } from '../api'
     import EventCard from '../components/EventCard.vue'
     import EventCalendar from '../components/EventCalendar.vue'
+    import { tr } from '../i18n'
     const calendar = ref(false)
 
     const PAGE_SIZE = 30
@@ -117,7 +118,7 @@
 
     async function search() {
         if (filters.date_from && filters.date_to && filters.date_from > filters.date_to) {
-            error.value = '開始日期不可晚於結束日期'
+            error.value = tr('開始日期不可晚於結束日期')
             events.value = []
             loading.value = false
             return
@@ -229,6 +230,10 @@
     .search-row {
         display: flex;
         gap: 8px;
+    }
+    .search-row .btn {
+        white-space: nowrap;
+        flex-shrink: 0;
     }
     .search-row input,
     .filter-row input,

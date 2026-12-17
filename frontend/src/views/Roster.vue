@@ -6,9 +6,9 @@
         <!-- 正式報名名單，依報名時間排序；只有活動所屬單位的管理者能查看 (ER-US-G01) -->
         <template v-else>
             <div class="page-head">
-                <h1>報名名單：{{ event.name }}</h1>
+                <h1>{{ $tr('報名名單：{0}', [event.name]) }}</h1>
                 <div class="head-actions">
-                    <span class="badge badge-info">正式報名 {{ capacityText(event) }}</span>
+                    <span class="badge badge-info">{{ $tr('正式報名 {0}', [capacityText(event)]) }}</span>
                     <router-link
                         v-if="!['已結束', '已取消'].includes(event.status)"
                         class="btn btn-small"
@@ -30,47 +30,47 @@
                         :disabled="exporting"
                         @click="exportCsv"
                     >
-                        {{ exporting ? '匯出中…' : '匯出正式名單 CSV' }}
+                        {{ exporting ? $tr('匯出中…') : $tr('匯出正式名單 CSV') }}
                     </button>
                 </div>
             </div>
-            <p class="muted">名單含個人資料，僅供辦理本活動使用。</p>
+            <p class="muted">{{ $tr('名單含個人資料，僅供辦理本活動使用。') }}</p>
             <p v-if="exportError" class="alert alert-error" role="alert">{{ exportError }}</p>
             <p v-else-if="exportSuccess" class="alert alert-ok" role="status">{{ exportSuccess }}</p>
-            <p v-if="roster.registrations.length === 0" class="muted empty">目前還沒有人報名。</p>
-            <p v-if="roster.waitlist?.length" class="badge badge-warn">候補 {{ roster.waitlist.length }} 人</p>
+            <p v-if="roster.registrations.length === 0" class="muted empty">{{ $tr('目前還沒有人報名。') }}</p>
+            <p v-if="roster.waitlist?.length" class="badge badge-warn">{{ $tr('候補 {0} 人', [roster.waitlist.length]) }}</p>
             <div v-if="roster.registrations.length" class="table-wrap">
                 <table class="table">
                     <thead>
-                        <tr><th>#</th><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_e5709b804ec9') }}</th><th>報名時間</th><th>{{ $t('m_f3ea6d345e2a') }}</th></tr>
+                        <tr><th>#</th><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_e5709b804ec9') }}</th><th>{{ $tr('報名時間') }}</th><th>{{ $t('m_f3ea6d345e2a') }}</th></tr>
                     </thead>
                     <tbody>
                         <tr v-for="(person, index) in roster.registrations" :key="person.registration_id">
                             <td>{{ index + 1 }}</td>
                             <td>{{ person.name }}</td>
                             <td>{{ person.email }}</td>
-                            <td>{{ IDENTITY_LABELS[person.identity] || '—' }}</td>
+                            <td>{{ $tr(IDENTITY_LABELS[person.identity]) || '—' }}</td>
                             <td>{{ person.department ? person.department.name : '—' }}</td>
                             <td>{{ person.grade || '—' }}</td>
                             <td>{{ formatDateTime(person.registered_at) }}</td>
-                            <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'registered')">移出</button></td>
+                            <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'registered')">{{ $tr('移出') }}</button></td>
                         </tr>
                     </tbody>
                 </table>
             </div>
             <section v-if="roster.waitlist?.length" class="waitlist-section">
-                <h2>候補名單</h2>
+                <h2>{{ $tr('候補名單') }}</h2>
                 <div class="table-wrap">
                     <table class="table">
-                        <thead><tr><th>順位</th><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_e5709b804ec9') }}</th><th>候補時間</th><th>{{ $t('m_f3ea6d345e2a') }}</th></tr></thead>
+                        <thead><tr><th>{{ $tr('順位') }}</th><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_e5709b804ec9') }}</th><th>{{ $tr('候補時間') }}</th><th>{{ $t('m_f3ea6d345e2a') }}</th></tr></thead>
                         <tbody>
                             <tr v-for="(person, index) in roster.waitlist" :key="person.registration_id">
                                 <td>{{ person.waitlist_position ?? index + 1 }}</td>
                                 <td>{{ person.name }}</td><td>{{ person.email }}</td>
-                                <td>{{ IDENTITY_LABELS[person.identity] || '—' }}</td>
+                                <td>{{ $tr(IDENTITY_LABELS[person.identity]) || '—' }}</td>
                                 <td>{{ person.department?.name || '—' }}</td><td>{{ person.grade || '—' }}</td>
                                 <td>{{ formatDateTime(person.waitlisted_at || person.registered_at) }}</td>
-                                <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'waitlisted')">移出</button></td>
+                                <td><button class="btn btn-danger btn-small" type="button" @click="beginRemove(person, 'waitlisted')">{{ $tr('移出') }}</button></td>
                             </tr>
                         </tbody>
                     </table>
@@ -78,16 +78,16 @@
             </section>
             <div v-if="removeTarget" class="dialog-backdrop" role="presentation">
                 <section class="panel remove-dialog" role="dialog" aria-modal="true" aria-labelledby="remove-title">
-                    <h2 id="remove-title">移出名單</h2>
-                    <p>即將移出：<strong>{{ removeTarget.person.name }}</strong>（{{ removeTarget.type === 'waitlisted' ? '候補名單' : '正式報名名單' }}）</p>
-                    <label class="field">移出原因
-                        <textarea v-model="removeReason" rows="3" placeholder="請填寫移出原因"></textarea>
+                    <h2 id="remove-title">{{ $tr('移出名單') }}</h2>
+                    <p>{{ $tr('即將移出：') }}<strong>{{ removeTarget.person.name }}</strong>（{{ removeTarget.type === 'waitlisted' ? $tr('候補名單') : $tr('正式報名名單') }}）</p>
+                    <label class="field">{{ $tr('移出原因') }}
+                        <textarea v-model="removeReason" rows="3" :placeholder="$tr('請填寫移出原因')"></textarea>
                     </label>
                     <p v-if="removeError" class="alert alert-error">{{ removeError }}</p>
                     <div class="dialog-actions">
                         <button class="btn btn-outline" type="button" :disabled="removing" @click="removeTarget = null">{{ $t('m_11d024154013') }}</button>
                         <button class="btn btn-danger" type="button" :disabled="removing || !removeReason.trim()" @click="confirmRemove">
-                            {{ removing ? '處理中…' : '確認移出' }}
+                            {{ removing ? $tr('處理中…') : $tr('確認移出') }}
                         </button>
                     </div>
                 </section>
@@ -101,6 +101,7 @@
     import { useRoute } from 'vue-router'
     import { download, request } from '../api'
     import { IDENTITY_LABELS, capacityText, formatDateTime } from '../format'
+    import { tr } from '../i18n'
 
     const route = useRoute()
     const event = ref(null)
@@ -126,12 +127,12 @@
                 `/events/${route.params.id}/registrations.csv`,
                 `event-${route.params.id}-registrations.csv`,
             )
-            exportSuccess.value = '已開始下載正式名單 CSV。'
+            exportSuccess.value = tr('已開始下載正式名單 CSV。')
         } catch (e) {
             exportError.value =
                 e?.status === 403 || e?.code === 'UNIT_FORBIDDEN'
-                    ? '你不是這個活動所屬單位的管理者，無法匯出名單。'
-                    : e?.message || '匯出失敗，請稍後再試。'
+                    ? tr('你不是這個活動所屬單位的管理者，無法匯出名單。')
+                    : e?.message || tr('匯出失敗，請稍後再試。')
         } finally {
             exporting.value = false
         }
@@ -146,7 +147,7 @@
     async function confirmRemove() {
         if (!removeTarget.value || !removeReason.value.trim() || removing.value) return
         const { person, type } = removeTarget.value
-        if (!window.confirm(`確定要將「${person.name}」移出${type === 'waitlisted' ? '候補' : '報名'}名單嗎？此操作無法直接復原。`)) return
+        if (!window.confirm(tr('確定要將「{0}」移出{1}名單嗎？此操作無法直接復原。', [person.name, type === 'waitlisted' ? tr('候補') : tr('報名')]))) return
         removing.value = true
         removeError.value = ''
         try {
@@ -155,7 +156,7 @@
             removeTarget.value = null
             await loadRoster()
         } catch (e) {
-            removeError.value = e.message || '移出失敗，請稍後再試。'
+            removeError.value = e.message || tr('移出失敗，請稍後再試。')
         } finally {
             removing.value = false
         }
@@ -174,7 +175,7 @@
         try {
             await loadRoster()
         } catch (e) {
-            error.value = e.status === 403 ? '你不是這個活動所屬單位的管理者，無法查看名單。' : e.message
+            error.value = e.status === 403 ? tr('你不是這個活動所屬單位的管理者，無法查看名單。') : e.message
         } finally {
             loading.value = false
         }

@@ -3,8 +3,8 @@
     <section>
         <form class="panel add" @submit.prevent="create">
             <label class="grow">
-                新增{{ noun }}
-                <input v-model.trim="draft.name" maxlength="100" :placeholder="`${noun}名稱`" />
+                {{ $tr('新增{0}', [noun]) }}
+                <input v-model.trim="draft.name" maxlength="100" :placeholder="$tr('{0}名稱', [noun])" />
             </label>
             <label v-if="withKind">
                 {{ $t('m_469fb16b34e6') }}
@@ -25,7 +25,7 @@
                 <tbody>
                     <tr v-for="item in items" :key="item.id">
                         <template v-if="editing && editing.id === item.id">
-                            <td><input v-model.trim="editing.name" maxlength="100" :aria-label="`${noun}名稱`" /></td>
+                            <td><input v-model.trim="editing.name" maxlength="100" :aria-label="$tr('{0}名稱', [noun])" /></td>
                             <td v-if="withKind">
                                 <select v-model="editing.kind" :aria-label="$t('m_469fb16b34e6')">
                                     <option v-for="(label, key) in UNIT_KIND_LABELS" :key="key" :value="key">{{ $tr(label) }}</option>
@@ -41,11 +41,11 @@
                         </template>
                         <template v-else>
                             <td>{{ item.name }}</td>
-                            <td v-if="withKind">{{ UNIT_KIND_LABELS[item.kind] }}</td>
+                            <td v-if="withKind">{{ $tr(UNIT_KIND_LABELS[item.kind]) }}</td>
                             <td><span :class="['badge', item.is_active ? 'badge-ok' : 'badge-muted']">{{ item.is_active ? $t('m_ce6c3dc32674') : $t('m_d989e55188c9') }}</span></td>
                             <td class="ops">
                                 <button class="btn btn-outline btn-small" type="button" @click="editing = { ...item }">{{ $t('m_bad46aea44dc') }}</button>
-                                <button class="btn btn-outline btn-small" type="button" :disabled="busy" @click="toggle(item)">{{ item.is_active ? $t('m_d989e55188c9') : $t('m_ce6c3dc32674') }}</button>
+                                <button class="btn btn-outline btn-small" type="button" :disabled="busy" @click="toggle(item)">{{ item.is_active ? $t('actionDisable') : $t('actionEnable') }}</button>
                                 <button class="btn btn-outline btn-small" type="button" :disabled="busy" @click="remove(item)">{{ $t('m_a48f5d05a68f') }}</button>
                             </td>
                         </template>
@@ -61,6 +61,7 @@
     import { onMounted, reactive, ref } from 'vue'
     import { request } from '../../api'
     import { UNIT_KIND_LABELS } from '../../format'
+    import { tr } from '../../i18n'
 
     const props = defineProps({
         endpoint: { type: String, required: true }, // /admin/units or /admin/event-types
@@ -110,14 +111,14 @@
 
     async function create() {
         const item = { name: draft.name, kind: draft.kind, is_active: true }
-        if (await run(() => request(props.endpoint, { method: 'POST', body: body(item) }), `已新增「${draft.name}」`)) {
+        if (await run(() => request(props.endpoint, { method: 'POST', body: body(item) }), tr('已新增「{0}」', [draft.name]))) {
             draft.name = ''
         }
     }
 
     async function save() {
         const item = editing.value
-        if (await run(() => request(`${props.endpoint}/${item.id}`, { method: 'PUT', body: body(item) }), `已更新「${item.name}」`)) {
+        if (await run(() => request(`${props.endpoint}/${item.id}`, { method: 'PUT', body: body(item) }), tr('已更新「{0}」', [item.name]))) {
             editing.value = null
         }
     }
@@ -125,12 +126,12 @@
     function toggle(item) {
         const next = { ...item, is_active: !item.is_active }
         run(() => request(`${props.endpoint}/${item.id}`, { method: 'PUT', body: body(next) }),
-            `已${next.is_active ? '啟用' : '停用'}「${item.name}」`)
+            tr('已{0}「{1}」', [next.is_active ? tr('啟用') : tr('停用'), item.name]))
     }
 
     function remove(item) {
-        if (!window.confirm(`確定要刪除「${item.name}」嗎？已被使用的${props.noun}無法刪除，只能停用。`)) return
-        run(() => request(`${props.endpoint}/${item.id}`, { method: 'DELETE' }), `已刪除「${item.name}」`)
+        if (!window.confirm(tr('確定要刪除「{0}」嗎？已被使用的{1}無法刪除，只能停用。', [item.name, props.noun]))) return
+        run(() => request(`${props.endpoint}/${item.id}`, { method: 'DELETE' }), tr('已刪除「{0}」', [item.name]))
     }
 
     onMounted(load)

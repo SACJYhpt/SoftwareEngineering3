@@ -7,7 +7,7 @@
                 <router-link class="btn" to="/events/new">{{ $t('m_f6c739323d67') }}</router-link>
             </div>
         </div>
-        <p class="muted">列出你所屬單位的所有活動，包含同單位其他管理者建立的活動 (單位：{{ managedUnits.map((u) => u.name).join('、') }})。</p>
+        <p class="muted">{{ $tr('列出你所屬單位的所有活動，包含同單位其他管理者建立的活動 (單位：{0})。', [managedUnits.map((u) => u.name).join('、')]) }}</p>
 
         <div class="filters">
             <label>
@@ -19,31 +19,31 @@
             </label>
             <label class="check">
                 <input v-model="showClosed" type="checkbox" />
-                顯示已結束與已取消的活動
+                {{ $tr('顯示已結束與已取消的活動') }}
             </label>
-            <span class="muted small">勾選可查看已結束活動並於 7 天內修正出席狀態</span>
+            <span class="muted small">{{ $tr('勾選可查看已結束活動並於 7 天內修正出席狀態') }}</span>
         </div>
 
         <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
 
         <!-- 取消活動：填寫原因並二次確認，通知所有報名者 (ER-US-F07) -->
         <form v-if="cancelling" class="panel cancel-panel" @submit.prevent="confirmCancel">
-            <h2>取消活動：{{ cancelling.name }}</h2>
-            <p class="muted">取消後停止所有報名，活動從首頁移除，並寄信通知所有已報名者。此操作無法復原。</p>
+            <h2>{{ $tr('取消活動：{0}', [cancelling.name]) }}</h2>
+            <p class="muted">{{ $tr('取消後停止所有報名，活動從首頁移除，並寄信通知所有已報名者。此操作無法復原。') }}</p>
             <div :class="['field', { invalid: cancelError }]">
-                <label for="reason" class="required">取消原因</label>
-                <textarea id="reason" v-model="reason" maxlength="2000" placeholder="例如：颱風來襲，為安全起見取消活動"></textarea>
+                <label for="reason" class="required">{{ $tr('取消原因') }}</label>
+                <textarea id="reason" v-model="reason" maxlength="2000" :placeholder="$tr('例如：颱風來襲，為安全起見取消活動')"></textarea>
                 <span v-if="cancelError" class="error">{{ cancelError }}</span>
             </div>
             <div class="row-actions">
-                <button class="btn btn-danger" type="submit" :disabled="busy">{{ busy ? '取消中…' : '確認取消活動' }}</button>
+                <button class="btn btn-danger" type="submit" :disabled="busy">{{ busy ? $tr('取消中…') : $tr('確認取消活動') }}</button>
                 <button class="btn btn-outline" type="button" :disabled="busy" @click="cancelling = null">{{ $t('m_11d024154013') }}</button>
             </div>
         </form>
 
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
-        <p v-else-if="visible.length === 0" class="muted empty">沒有符合的活動。</p>
+        <p v-else-if="visible.length === 0" class="muted empty">{{ $tr('沒有符合的活動。') }}</p>
         <div v-else class="table-wrap">
             <table class="table">
                 <thead>
@@ -79,6 +79,7 @@
     import { download, request } from '../api'
     import { managedUnits } from '../auth'
     import { STATUS_TONE, capacityText, formatDateTime } from '../format'
+    import { tr } from '../i18n'
 
     const events = ref([])
     const loading = ref(true)
@@ -123,13 +124,13 @@
     }
 
     async function confirmCancel() {
-        cancelError.value = reason.value.trim() ? '' : '請填寫取消原因'
+        cancelError.value = reason.value.trim() ? '' : tr('請填寫取消原因')
         if (cancelError.value) return
-        if (!window.confirm(`確定要取消「${cancelling.value.name}」嗎？所有報名者都會收到取消通知。`)) return
+        if (!window.confirm(tr('確定要取消「{0}」嗎？所有報名者都會收到取消通知。', [cancelling.value.name]))) return
         busy.value = true
         try {
             await request(`/events/${cancelling.value.id}/cancel`, { method: 'POST', body: { reason: reason.value.trim() } })
-            message.value = { ok: true, text: `已取消「${cancelling.value.name}」，並排程通知所有報名者。` }
+            message.value = { ok: true, text: tr('已取消「{0}」，並排程通知所有報名者。', [cancelling.value.name]) }
             cancelling.value = null
             await load()
         } catch (e) {
@@ -144,7 +145,7 @@
         try {
             await download(`/events/${event.id}/qr`, `event-${event.id}-qr.png`)
         } catch (e) {
-            message.value = { ok: false, text: '無法下載 QR Code：' + e.message }
+            message.value = { ok: false, text: tr('無法下載 QR Code：') + e.message }
         }
     }
 

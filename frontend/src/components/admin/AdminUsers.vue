@@ -4,13 +4,13 @@
         <form class="panel search" @submit.prevent="search(1)">
             <label class="grow">
                 {{ $t('m_2990e991a238') }}
-                <input v-model.trim="filters.q" type="search" maxlength="200" placeholder="姓名、Email 或系所 (可部分比對)" />
+                <input v-model.trim="filters.q" type="search" maxlength="200" :placeholder="$tr('姓名、Email 或系所 (可部分比對)')" />
             </label>
             <label>
                 {{ $t('m_4ce0ee8cc0b2') }}
                 <select v-model="filters.unit_id">
                     <option value="">{{ $t('m_12558bf4bf6f') }}</option>
-                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}{{ unit.is_active ? '' : '（停用）' }}</option>
+                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}{{ unit.is_active ? '' : $tr('（停用）') }}</option>
                 </select>
             </label>
             <label>
@@ -28,14 +28,14 @@
         <p v-if="loading && !loaded" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <p v-else-if="!loaded" class="muted empty">
-            請輸入條件或直接點擊「搜尋」查詢使用者（每次查詢皆會寫入系統稽核紀錄）。
+            {{ $tr('請輸入條件或直接點擊「搜尋」查詢使用者（每次查詢皆會寫入系統稽核紀錄）。') }}
         </p>
         <template v-else>
-            <p class="muted">共 {{ result.total }} 位使用者</p>
+            <p class="muted">{{ $tr('共 {0} 位使用者', [result.total]) }}</p>
             <div :class="['table-wrap', { refreshing: loading }]">
                 <table class="table users">
                     <thead>
-                        <tr><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_6b26695e4dce') }}</th><th class="units-col">管理的單位 (ER-US-I02)</th></tr>
+                        <tr><th>{{ $t('m_be4c2616b177') }}</th><th>Email</th><th>{{ $t('m_41ffd283547a') }}</th><th>{{ $t('m_ea41e30f72ec') }}</th><th>{{ $t('m_6b26695e4dce') }}</th><th class="units-col">{{ $tr('管理的單位 (ER-US-I02)') }}</th></tr>
                     </thead>
                     <tbody>
                         <tr v-for="user in result.items" :key="user.id">
@@ -43,7 +43,7 @@
                             <td class="email">{{ user.email }}</td>
                             <td class="nowrap">
                                 <div class="identity-cell">
-                                    <span>{{ IDENTITY_LABELS[user.identity] || '—' }}</span>
+                                    <span>{{ $tr(IDENTITY_LABELS[user.identity]) || '—' }}</span>
                                     <button
                                         class="btn btn-outline btn-small"
                                         type="button"
@@ -51,27 +51,27 @@
                                         :disabled="busy || correctingBusy"
                                         @click="openCorrectDialog(user)"
                                     >
-                                        更正身分別
+                                        {{ $tr('更正身分別') }}
                                     </button>
                                 </div>
                             </td>
                             <td>{{ user.department ? user.department.name : '—' }}</td>
-                            <td class="nowrap">{{ ROLE_LABELS[user.role] }}</td>
+                            <td class="nowrap">{{ $tr(ROLE_LABELS[user.role]) }}</td>
                             <td class="units-col">
-                                <span v-if="user.role === 'admin'" class="muted">系統管理員不可透過此處變更</span>
+                                <span v-if="user.role === 'admin'" class="muted">{{ $tr('系統管理員不可透過此處變更') }}</span>
                                 <template v-else>
                                     <div v-if="user.managed_units.length" class="chips">
                                         <span v-for="unit in user.managed_units" :key="unit.id" class="chip">
                                             {{ unit.name }}
-                                            <button type="button" :aria-label="`取消 ${unit.name} 的管理資格`" :disabled="busy" @click="revoke(user, unit)">✕</button>
+                                            <button type="button" :aria-label="$tr('取消 {0} 的管理資格', [unit.name])" :disabled="busy" @click="revoke(user, unit)">✕</button>
                                         </span>
                                     </div>
                                     <div class="assign">
-                                        <select v-model="assignChoice[user.id]" :aria-label="`指派 ${user.name} 管理的單位`">
-                                            <option value="">指派單位…</option>
+                                        <select v-model="assignChoice[user.id]" :aria-label="$tr('指派 {0} 管理的單位', [user.name])">
+                                            <option value="">{{ $tr('指派單位…') }}</option>
                                             <option v-for="unit in assignable(user)" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
                                         </select>
-                                        <button class="btn btn-outline btn-small" type="button" :disabled="!assignChoice[user.id] || busy" @click="assign(user)">指派</button>
+                                        <button class="btn btn-outline btn-small" type="button" :disabled="!assignChoice[user.id] || busy" @click="assign(user)">{{ $tr('指派') }}</button>
                                     </div>
                                 </template>
                             </td>
@@ -81,7 +81,7 @@
             </div>
             <div class="pager">
                 <button class="btn btn-outline btn-small" :disabled="page <= 1" @click="search(page - 1)">{{ $t('m_d1bf40b0d2ce') }}</button>
-                <span>第 {{ page }} / {{ pages }} 頁</span>
+                <span>{{ $tr('第 {0} / {1} 頁', [page, pages]) }}</span>
                 <button class="btn btn-outline btn-small" :disabled="page >= pages" @click="search(page + 1)">{{ $t('m_d44baa5198d4') }}</button>
             </div>
         </template>
@@ -104,6 +104,7 @@
     import { auth, refreshUser } from '../../auth'
     import { IDENTITY_LABELS, ROLE_LABELS } from '../../format'
     import IdentityCorrectDialog from './IdentityCorrectDialog.vue'
+    import { tr } from '../../i18n'
 
     const PAGE_SIZE = 20
     const filters = reactive({ q: '', unit_id: '', role: '' })
@@ -151,13 +152,21 @@
 
     // Grants take effect on the user's next request (ER-US-I02).
     async function change(user, unit, assignIt) {
-        const verb = assignIt ? '指派' : '取消'
-        if (!window.confirm(`確定要${verb}「${user.name}」為「${unit.name}」的活動管理者嗎？`)) return
+        const names = [user.name, unit.name]
+        const question = assignIt
+            ? tr('確定要指派「{0}」為「{1}」的活動管理者嗎？', names)
+            : tr('確定要取消「{0}」為「{1}」的活動管理者嗎？', names)
+        if (!window.confirm(question)) return
         busy.value = true
         message.value = null
         try {
             await request(`/admin/units/${unit.id}/managers/${user.id}`, { method: assignIt ? 'PUT' : 'DELETE' })
-            message.value = { ok: true, text: `已${verb}「${user.name}」在「${unit.name}」的管理資格，下次操作時生效。` }
+            message.value = {
+                ok: true,
+                text: assignIt
+                    ? tr('已指派「{0}」在「{1}」的管理資格，下次操作時生效。', names)
+                    : tr('已取消「{0}」在「{1}」的管理資格，下次操作時生效。', names),
+            }
             assignChoice[user.id] = ''
             await search()
         } catch (e) {
@@ -218,7 +227,7 @@
             }
             message.value = {
                 ok: true,
-                text: `已將「${target.name}」的身分別更正為「${IDENTITY_LABELS[updated.identity] || updated.identity}」，並寫入稽核紀錄。`,
+                text: tr('已將「{0}」的身分別更正為「{1}」，並寫入稽核紀錄。', [target.name, tr(IDENTITY_LABELS[updated.identity]) || updated.identity]),
             }
             correctingUser.value = null
         } catch (e) {

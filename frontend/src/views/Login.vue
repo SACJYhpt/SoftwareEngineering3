@@ -36,6 +36,7 @@ import LanguageSwitch from '../components/LanguageSwitch.vue'
     import { login } from '../auth'
     import { safeRedirect } from '../format'
     import ResendVerification from '../components/ResendVerification.vue'
+    import { tr } from '../i18n'
 
     const route = useRoute()
     const router = useRouter()
@@ -47,8 +48,8 @@ import LanguageSwitch from '../components/LanguageSwitch.vue'
     const needsVerification = ref(false)
 
     async function onSubmit() {
-        errors.email = email.value.trim() ? '' : '請輸入信箱'
-        errors.password = password.value ? '' : '請輸入密碼'
+        errors.email = email.value.trim() ? '' : tr('請輸入信箱')
+        errors.password = password.value ? '' : tr('請輸入密碼')
         formError.value = ''
         needsVerification.value = false
         if (errors.email || errors.password) return

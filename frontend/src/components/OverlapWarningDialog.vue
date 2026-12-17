@@ -2,9 +2,9 @@
     <!-- 同單位活動時間重疊提醒對話框 (ER-US-C11)：只提醒，不阻擋儲存 -->
     <div v-if="open" class="dialog-backdrop" role="presentation">
         <div class="dialog panel" role="dialog" aria-modal="true" aria-labelledby="overlap-dialog-title">
-            <h2 id="overlap-dialog-title">同單位活動時間重疊提醒</h2>
+            <h2 id="overlap-dialog-title">{{ $tr('同單位活動時間重疊提醒') }}</h2>
             <p class="dialog-desc">
-                此活動時間與同單位以下活動重疊。本提醒不會阻擋儲存，請確認人力安排無誤後再決定是否繼續儲存：
+                {{ $tr('此活動時間與同單位以下活動重疊。本提醒不會阻擋儲存，請確認人力安排無誤後再決定是否繼續儲存：') }}
             </p>
             <ul class="overlap-list">
                 <li v-for="item in conflicts" :key="item.id" class="overlap-item">
@@ -14,10 +14,10 @@
             </ul>
             <div class="dialog-actions">
                 <button ref="cancelButton" class="btn btn-outline" type="button" :disabled="submitting" @click="$emit('cancel')">
-                    返回修改
+                    {{ $tr('返回修改') }}
                 </button>
                 <button class="btn" type="button" :disabled="submitting" @click="$emit('confirm')">
-                    {{ submitting ? '儲存中…' : '確認仍要儲存' }}
+                    {{ submitting ? $tr('儲存中…') : $tr('確認仍要儲存') }}
                 </button>
             </div>
         </div>

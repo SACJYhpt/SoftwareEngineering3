@@ -2,17 +2,17 @@
     <main class="page narrow">
         <!-- 尚未確認目前版本的主辦規範時，先確認再建立 (ER-US-I16) -->
         <template v-if="needsTerms">
-            <p class="alert alert-info">發布活動前，請先閱讀並確認目前版本的主辦規範。確認後會自動建立這個活動。</p>
+            <p class="alert alert-info">{{ $tr('發布活動前，請先閱讀並確認目前版本的主辦規範。確認後會自動建立這個活動。') }}</p>
             <OrganizerTermsPanel @acknowledged="onAcknowledged" />
         </template>
 
         <form v-show="!needsTerms" class="panel" novalidate @submit.prevent="onSubmit">
             <h1>{{ $t('m_f6c739323d67') }}</h1>
-            <p class="muted">標示 <span class="required"></span> 的欄位為必填。時間皆為台灣時間。</p>
+            <p class="muted">{{ $tr('標示') }} <span class="required"></span> {{ $tr('的欄位為必填。時間皆為台灣時間。') }}</p>
             <EventForm :form="form" :errors="errors" :units="managedUnits" :types="types"
                 :departments="departments" :offices="offices" :unit-locked="managedUnits.length === 1" />
             <div v-if="formError" class="alert alert-error" role="alert">{{ $tr(formError) }}</div>
-            <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? '建立中…' : '建立並發布活動' }}</button>
+            <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? $tr('建立中…') : $tr('建立並發布活動') }}</button>
         </form>
 
         <OverlapWarningDialog :open="showOverlapDialog" :conflicts="overlapConflicts" :submitting="submitting"
@@ -29,6 +29,7 @@
     import EventForm from '../components/EventForm.vue'
     import OrganizerTermsPanel from '../components/OrganizerTermsPanel.vue'
     import OverlapWarningDialog from '../components/OverlapWarningDialog.vue'
+    import { tr } from '../i18n'
 
     const router = useRouter()
     const types = ref([])
@@ -45,7 +46,7 @@
     async function submitEvent(confirmOverlap = false) {
         formError.value = ''
         if (!confirmOverlap && !validateEventForm(form, errors)) {
-            formError.value = '請修正標示的欄位後再送出'
+            formError.value = tr('請修正標示的欄位後再送出')
             return
         }
         submitting.value = true
@@ -101,12 +102,12 @@
         ])
         const loadErrors = []
         if (typeRes.status === 'fulfilled') types.value = typeRes.value
-        else loadErrors.push('活動類型：' + typeRes.reason.message)
+        else loadErrors.push(tr('活動類型：') + typeRes.reason.message)
         if (deptRes.status === 'fulfilled') departments.value = deptRes.value
-        else loadErrors.push('系所清單：' + deptRes.reason.message)
+        else loadErrors.push(tr('系所清單：') + deptRes.reason.message)
         if (officeRes.status === 'fulfilled') offices.value = officeRes.value
-        else loadErrors.push('行政單位清單：' + officeRes.reason.message)
-        if (loadErrors.length) formError.value = '部分表單選項載入失敗（' + loadErrors.join('；') + '）'
+        else loadErrors.push(tr('行政單位清單：') + officeRes.reason.message)
+        if (loadErrors.length) formError.value = tr('部分表單選項載入失敗（') + loadErrors.join('；') + '）'
     })
 </script>
 

@@ -2,7 +2,7 @@
     <main class="page checkin-page">
         <div class="top-nav">
             <router-link to="/manage" class="back-link">{{ $t('m_b6f39fd9162f') }}</router-link>
-            <router-link :to="`/manage/events/${route.params.id}/registrations`" class="back-link">完整名單</router-link>
+            <router-link :to="`/manage/events/${route.params.id}/registrations`" class="back-link">{{ $tr('完整名單') }}</router-link>
         </div>
 
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
@@ -17,8 +17,8 @@
                     <p v-if="event.location" class="muted meta">📍 {{ event.location }}</p>
                 </div>
                 <div class="count-box" aria-live="polite">
-                    <span class="count-label">現場報到進度</span>
-                    <strong class="count-value">已報到 {{ checkedInCount }} ／ 正式 {{ registrationCount }}</strong>
+                    <span class="count-label">{{ $tr('現場報到進度') }}</span>
+                    <strong class="count-value">{{ $tr('已報到 {0} ／ 正式 {1}', [checkedInCount, registrationCount]) }}</strong>
                 </div>
             </section>
 
@@ -26,18 +26,18 @@
             <p v-if="pollError" class="alert alert-warn" role="alert" data-testid="poll-error">{{ pollError }}</p>
 
             <form class="panel search-panel" @submit.prevent="search">
-                <label for="checkin-search" class="search-label">搜尋正式名單</label>
+                <label for="checkin-search" class="search-label">{{ $tr('搜尋正式名單') }}</label>
                 <div class="search-row">
                     <input
                         id="checkin-search"
                         v-model="query"
                         type="search"
                         maxlength="200"
-                        placeholder="輸入姓名或 Email（支援部分比對）"
+                        :placeholder="$tr('輸入姓名或 Email（支援部分比對）')"
                         autocomplete="off"
                     />
                     <button class="btn" type="submit" :disabled="searching">
-                        {{ searching ? '搜尋中…' : $t('m_0a4379b26417') }}
+                        {{ searching ? $tr('搜尋中…') : $t('m_0a4379b26417') }}
                     </button>
                     <button
                         v-if="query || activeQuery"
@@ -49,7 +49,7 @@
                         {{ $t('m_7b15e5e8e7bd') }}
                     </button>
                 </div>
-                <p class="muted hint">僅搜尋本活動正式報名者（不含候補）。請點選核對後再按下「確認報到」。</p>
+                <p class="muted hint">{{ $tr('僅搜尋本活動正式報名者（不含候補）。請點選核對後再按下「確認報到」。') }}</p>
             </form>
 
             <p
@@ -63,13 +63,13 @@
             <section class="panel action-bar" aria-live="polite">
                 <div class="selection-summary">
                     <template v-if="selectedPerson">
-                        <span class="selection-label">已選擇對象</span>
+                        <span class="selection-label">{{ $tr('已選擇對象') }}</span>
                         <strong class="selection-name">{{ selectedPerson.name }}</strong>
                         <span class="muted selection-detail">
                             {{ selectedPerson.department ? selectedPerson.department.name : '—' }}｜{{ selectedPerson.email }}
                         </span>
                     </template>
-                    <span v-else class="muted">請先從下方清單點選一位正式報名者，再點擊「確認報到」。</span>
+                    <span v-else class="muted">{{ $tr('請先從下方清單點選一位正式報名者，再點擊「確認報到」。') }}</span>
                 </div>
                 <button
                     class="btn btn-large"
@@ -78,19 +78,19 @@
                     :disabled="!canSubmitCheckIn"
                     @click="submitCheckIn"
                 >
-                    {{ submitting ? '報到處理中…' : selectedPerson?.attendance_status === 'present' ? '此報名者已報到' : '確認報到' }}
+                    {{ submitting ? $tr('報到處理中…') : selectedPerson?.attendance_status === 'present' ? $tr('此報名者已報到') : $tr('確認報到') }}
                 </button>
             </section>
 
             <section class="list-section">
                 <div class="list-head">
-                    <h2>正式報名名單（{{ registrations.length }} 筆）</h2>
-                    <span v-if="activeQuery" class="muted small">關鍵字：「{{ activeQuery }}」</span>
+                    <h2>{{ $tr('正式報名名單（{0} 筆）', [registrations.length]) }}</h2>
+                    <span v-if="activeQuery" class="muted small">{{ $tr('關鍵字：「{0}」', [activeQuery]) }}</span>
                 </div>
 
-                <p v-if="searching" class="muted empty">搜尋中…</p>
+                <p v-if="searching" class="muted empty">{{ $tr('搜尋中…') }}</p>
                 <p v-else-if="registrations.length === 0" class="muted empty">
-                    {{ activeQuery ? '查無符合條件的正式報名者。' : '目前還沒有正式報名者。' }}
+                    {{ activeQuery ? $tr('查無符合條件的正式報名者。') : $tr('目前還沒有正式報名者。') }}
                 </p>
                 <ul v-else class="card-list">
                     <li
@@ -120,10 +120,10 @@
                                     </span>
                                 </div>
                                 <div class="person-meta">
-                                    <span>系所／單位：{{ person.department ? person.department.name : '—' }}</span>
+                                    <span>{{ $tr('系所／單位：{0}', [person.department ? person.department.name : '—']) }}</span>
                                     <span class="person-email">{{ person.email }}</span>
                                     <span v-if="person.attendance_status === 'present' && person.checked_in_at" class="checked-time">
-                                        報到時間：{{ formatDateTime(person.checked_in_at) }}
+                                        {{ $tr('報到時間：{0}', [formatDateTime(person.checked_in_at)]) }}
                                     </span>
                                 </div>
                             </div>
@@ -137,7 +137,7 @@
                                 :disabled="Boolean(unavailableReason) || undoingId === person.registration_id || submitting"
                                 @click="undoCheckIn(person)"
                             >
-                                {{ undoingId === person.registration_id ? '撤銷中…' : '撤銷報到' }}
+                                {{ undoingId === person.registration_id ? $tr('撤銷中…') : $tr('撤銷報到') }}
                             </button>
                         </div>
                     </li>
@@ -152,6 +152,7 @@
     import { useRoute } from 'vue-router'
     import { request } from '../api'
     import { attendanceLabel, attendanceTone, formatDateTime, formatRange, taipeiDateKey } from '../format'
+    import { tr } from '../i18n'
 
     const POLL_INTERVAL_MS = 5000
     const CLOCK_INTERVAL_MS = 30000
@@ -188,17 +189,17 @@
     const unavailableReason = computed(() => {
         if (!event.value) return ''
         if (event.value.is_cancelled || event.value.status === '已取消') {
-            return '活動已取消，無法進行報到。'
+            return tr('活動已取消，無法進行報到。')
         }
         const now = new Date(nowMs.value)
         const end = new Date(event.value.end_time)
         if (!Number.isNaN(end.getTime()) && now.getTime() >= end.getTime()) {
-            return '活動已結束，無法進行報到。'
+            return tr('活動已結束，無法進行報到。')
         }
         const startKey = taipeiDateKey(event.value.start_time)
         const todayKey = taipeiDateKey(now)
         if (startKey && todayKey && startKey !== todayKey) {
-            return '目前非活動當天，僅能在活動當天且結束前報到。'
+            return tr('目前非活動當天，僅能在活動當天且結束前報到。')
         }
         return ''
     })
@@ -212,8 +213,8 @@
     )
 
     function statusText(status) {
-        if (status === 'present') return '已報到'
-        if (status === 'unrecorded') return '未報到'
+        if (status === 'present') return tr('已報到')
+        if (status === 'unrecorded') return tr('未報到')
         return attendanceLabel(status)
     }
 
@@ -223,18 +224,18 @@
 
     function formatError(e) {
         if (e?.status === 403 || e?.code === 'UNIT_FORBIDDEN') {
-            return '你不是這個活動所屬單位的管理者，無法進行報到。'
+            return tr('你不是這個活動所屬單位的管理者，無法進行報到。')
         }
         if (e?.code === 'CHECK_IN_UNAVAILABLE') {
-            return e.message || '僅能在活動當天且結束前報到。'
+            return e.message || tr('僅能在活動當天且結束前報到。')
         }
         if (e?.code === 'EVENT_CANCELLED') {
-            return e.message || '活動已取消，無法進行報到。'
+            return e.message || tr('活動已取消，無法進行報到。')
         }
         if (e?.code === 'REGISTRATION_NOT_FOUND') {
-            return e.message || '找不到該活動的正式報名資料（候補者無法報到）。'
+            return e.message || tr('找不到該活動的正式報名資料（候補者無法報到）。')
         }
-        return e?.message || '操作失敗，請稍後再試。'
+        return e?.message || tr('操作失敗，請稍後再試。')
     }
 
     // Apply formal roster only; completely ignore waitlist and never auto-select.
@@ -280,15 +281,15 @@
 
     function formatPollStopReason(e) {
         if (e?.status === 401 || ['AUTH_REQUIRED', 'INVALID_TOKEN'].includes(e?.code)) {
-            return '即時人數更新已停止：登入已逾時或失效，請重新登入或重新整理頁面。'
+            return tr('即時人數更新已停止：登入已逾時或失效，請重新登入或重新整理頁面。')
         }
         if (e?.status === 403 || e?.code === 'UNIT_FORBIDDEN') {
-            return '即時人數更新已停止：無此活動所屬單位的管理權限，請重新整理頁面。'
+            return tr('即時人數更新已停止：無此活動所屬單位的管理權限，請重新整理頁面。')
         }
         if (e?.status === 404 || e?.code === 'EVENT_NOT_FOUND') {
-            return '即時人數更新已停止：找不到此活動，請重新整理頁面。'
+            return tr('即時人數更新已停止：找不到此活動，請重新整理頁面。')
         }
-        return '即時人數更新已停止，請重新整理頁面。'
+        return tr('即時人數更新已停止，請重新整理頁面。')
     }
 
     // Silent background poll for live attendance count & roster sync (ER-US-G05).
@@ -409,7 +410,7 @@
                     : item,
             )
             selectedRegistrationId.value = null
-            feedback.value = { ok: true, text: `已為「${target.name}」完成報到。` }
+            feedback.value = { ok: true, text: tr('已為「{0}」完成報到。', [target.name]) }
         } catch (e) {
             feedback.value = { ok: false, text: formatError(e) }
         } finally {
@@ -419,7 +420,7 @@
 
     async function undoCheckIn(person) {
         if (!person || unavailableReason.value || undoingId.value !== null || submitting.value) return
-        const confirmed = window.confirm(`確定要撤銷「${person.name}（${person.email}）」的報到狀態嗎？`)
+        const confirmed = window.confirm(tr('確定要撤銷「{0}（{1}）」的報到狀態嗎？', [person.name, person.email]))
         if (!confirmed) return
         undoingId.value = person.registration_id
         feedback.value = null
@@ -448,7 +449,7 @@
             if (selectedRegistrationId.value === person.registration_id) {
                 selectedRegistrationId.value = null
             }
-            feedback.value = { ok: true, text: `已撤銷「${person.name}」的報到狀態。` }
+            feedback.value = { ok: true, text: tr('已撤銷「{0}」的報到狀態。', [person.name]) }
         } catch (e) {
             feedback.value = { ok: false, text: formatError(e) }
         } finally {

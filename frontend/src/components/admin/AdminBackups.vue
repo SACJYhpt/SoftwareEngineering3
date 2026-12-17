@@ -4,7 +4,7 @@
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <p v-else-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <template v-else>
-            <p v-if="backups.length === 0" class="alert alert-info">最近 7 天沒有備份紀錄。請確認 worker 已啟動並設定 BACKUP_ENABLED=1。</p>
+            <p v-if="backups.length === 0" class="alert alert-info">{{ $tr('最近 7 天沒有備份紀錄。請確認 worker 已啟動並設定 BACKUP_ENABLED=1。') }}</p>
             <div v-else class="table-wrap">
                 <table class="table">
                     <thead>
@@ -13,14 +13,14 @@
                     <tbody>
                         <tr v-for="backup in backups" :key="backup.id">
                             <td>{{ formatDateTime(backup.created_at) }}</td>
-                            <td><span :class="['badge', (STATUS[backup.status] || STATUS.failed).tone]">{{ (STATUS[backup.status] || STATUS.failed).label }}</span></td>
+                            <td><span :class="['badge', (STATUS[backup.status] || STATUS.failed).tone]">{{ $tr((STATUS[backup.status] || STATUS.failed).label) }}</span></td>
                             <td>{{ backup.filename || '—' }}</td>
                             <td>{{ backup.error || '—' }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <p class="muted small">還原只能由維運人員在伺服器上執行 (worker.py --restore)，步驟見 backend/docs/R2交接.md。</p>
+            <p class="muted small">{{ $tr('還原只能由維運人員在伺服器上執行 (worker.py --restore)，步驟見 backend/docs/R2交接.md。') }}</p>
         </template>
     </section>
 </template>

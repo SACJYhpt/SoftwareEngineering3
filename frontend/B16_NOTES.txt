@@ -1,7 +1,0 @@
-B16 前端交接（部分完成）
-已加入 vue-i18n 依賴、雙語 JSON、語言切換、訪客偏好、日期 UTC+8、部分靜態及動態文字翻譯、API 錯誤代碼對照、文件語言查詢與英文編輯欄位。
-仍有未翻譯的長句、動態訊息及管理頁文字，未完成全站英文驗收。
-現有後端不支援 locale、preferences、content_en。預設不送出註冊 locale、不呼叫偏好 API，個資/FAQ 雙語發布停用，避免破壞舊後端。
-後端完成後，在 frontend/.env.local 設 VITE_B16_BACKEND=true；暫定 locale 值 zh-TW/en、英文欄位 content_en、文件回應 locale，須與後端組員確認。
-執行 npm install（更新 package-lock.json 並安裝 vue-i18n），再 npm run dev。環境無法連 npm registry，未更新 lockfile、未執行完整 build 或 375/768/1440 瀏覽器驗收。
-後端完全不修改。

@@ -34,7 +34,7 @@
     async function submit() {
         ok.value = false
         if (next.value.length < 8 || !/[a-z]/i.test(next.value) || !/\d/.test(next.value) || next.value !== again.value) {
-            message.value = '請確認密碼規則及兩次新密碼一致'
+            message.value = tr('請確認密碼規則及兩次新密碼一致')
             return
         }
         busy.value = true
@@ -44,10 +44,10 @@
                 body: { current_password: old.value, new_password: next.value },
             })
             if (res?.access_token) {
-                replaceToken(res.access_token)
+                replaceToken(res)
             }
             ok.value = true
-            message.value = '修改成功，其他裝置已登出'
+            message.value = tr('修改成功，其他裝置已登出')
             old.value = next.value = again.value = ''
         } catch (e) {
             message.value = e.message

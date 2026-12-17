@@ -95,6 +95,16 @@ npm run dev
 
 開啟 <http://localhost:5173>。前端會把 `/api/*` 轉送到 `http://127.0.0.1:8000`。
 
+### 一鍵啟動手動測試環境
+
+完成過步驟 1 之後，可以在專案根目錄執行：
+
+```powershell
+.\start-test.ps1
+```
+
+會建立測試資料庫 `backend/r4-test.db`（已存在時沿用），並開啟後端、worker、前端與測試信箱四個視窗。系統寄出的信都會出現在 <http://127.0.0.1:8025>，不會真的寄到外面。要測閒置登出可用 `.\start-test.ps1 -IdleSeconds 120`，登入後閒置 1 分鐘就會出現提示。
+
 ## 測試
 
 ### 自動化測試（後端）
@@ -156,7 +166,7 @@ npm run build
 
 ## 已知限制
 
-- R4 前端頁面與完整介面翻譯須串接 R4 API，前端目錄保留團隊版本。
+- 詳情頁內嵌地圖與建立活動時的地圖點選，須在 `frontend/.env.local` 設定 `VITE_GOOGLE_MAPS_API_KEY`（見 `frontend/.env.example`）；未設定時可直接輸入經緯度，「在 Google 地圖開啟」連結仍可使用。
 - R3 升級 R4 可使用 `backend/migrate_r4.py`；更舊的資料庫先依 R2／R3 交接升級。團隊資料庫由負責人執行，應用程式不會自行改表。
 - 正式 SMTP、MySQL 驗收、HTTPS、部署、跨瀏覽器（NFR-04-01、NFR-05-01）與易用性測試（NFR-03-02）要在部署環境另外進行。
 - `init_data.py --demo` 建立的個資告知、主辦規範與常見問題是開發草案，正式上線前須由團隊確認內容後在 `/admin` 發布。
