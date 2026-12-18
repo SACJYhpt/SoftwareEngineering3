@@ -839,5 +839,10 @@
   "m_460d61a7e49e": "Orientation",
   "m_86eff0847c1b": "Club activity",
   "m_5effef41849a": "Volunteer service",
-  "m_1a26edf94a81": "Other"
+  "m_1a26edf94a81": "Other",
+  "m_57547a5ca0eb": "Following",
+  "m_b0e968b6f236": "You are not following any events.",
+  "m_391505c41ea4": "Registration opens: {0}",
+  "m_2a2db21f329a": "Unfollowed \"{0}\".",
+  "m_ba2cef50377c": "Could not unfollow: {0}"
 }

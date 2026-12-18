@@ -161,6 +161,24 @@ def test_b12_coordinate_validation_and_text_fallback(client, application, now, s
     assert cleared.json()["latitude"] is None
 
 
+def test_b12_guest_detail_links_to_coordinates_or_location_text(client, application, now, setup):
+    h = auth(application, 3)
+    assert client.post("/events", headers=h, json=payload(now, latitude=25.15, longitude=-181)).status_code == 422
+    created = client.post("/events", headers=h, json=payload(now, latitude=25.150312, longitude=121.775312))
+    assert created.status_code == 201, created.text
+    located = created.json()["id"]
+    plain_created = client.post("/events", headers=h, json=payload(now, name="無座標活動", location="海大體育館", confirm_overlap=True))
+    assert plain_created.status_code == 201, plain_created.text
+    plain = plain_created.json()["id"]
+    detail = client.get(f"/events/{located}")  # guests can read the map position
+    assert detail.status_code == 200
+    assert (detail.json()["latitude"], detail.json()["longitude"]) == (25.150312, 121.775312)
+    assert detail.json()["google_maps_url"].endswith("query=25.150312%2C121.775312")
+    text_only = client.get(f"/events/{plain}").json()
+    assert text_only["latitude"] is None and text_only["longitude"] is None
+    assert text_only["google_maps_url"] == "https://www.google.com/maps/search/?api=1&query=%E6%B5%B7%E5%A4%A7%E9%AB%94%E8%82%B2%E9%A4%A8"
+
+
 
 
 def test_b15_follow_idempotence_open_notification_and_unfollow_suppresses_mail(client, application, now, setup):

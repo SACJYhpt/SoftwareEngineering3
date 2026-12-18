@@ -8,6 +8,9 @@
             <button role="tab" :aria-selected="tab === 'history'" :class="{ active: tab === 'history' }" @click="tab = 'history'">
                 {{ $t('m_8500a4a29497') }}
             </button>
+            <button role="tab" :aria-selected="tab === 'follows'" :class="{ active: tab === 'follows' }" data-testid="follows-tab" @click="showFollows">
+                {{ $tr('關注的活動') }}
+            </button>
         </div>
 
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
@@ -44,6 +47,28 @@
                             {{ $t('m_a74e5f92e89e') }}
                         </router-link>
                         <span v-else-if="event.cancellation_request?.status !== 'pending'" class="muted small">{{ $tr('已截止，無法取消') }}</span>
+                    </div>
+                </li>
+            </ul>
+        </section>
+
+        <!-- 我關注的活動，可在此取消關注 (ER-US-B15) -->
+        <section v-else-if="tab === 'follows'">
+            <p v-if="followMessage" :class="['alert', followMessage.ok ? 'alert-ok' : 'alert-error']" role="status">{{ followMessage.text }}</p>
+            <p v-if="follows.length === 0" class="muted empty">{{ $tr('目前沒有關注的活動。') }}<router-link to="/">{{ $tr('去看看有哪些活動') }}</router-link></p>
+            <ul v-else class="list">
+                <li v-for="event in follows" :key="event.id" class="panel row" data-testid="followed-event">
+                    <div class="info">
+                        <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span>
+                        <router-link :to="`/events/${event.id}`" class="name">{{ event.name }}</router-link>
+                        <p class="muted">📅 {{ formatRange(event.start_time, event.end_time) }}</p>
+                        <p class="muted">📍 {{ event.location }}　🏫 {{ $tr(event.unit.name) }}</p>
+                        <p class="muted">{{ $tr('報名開始：{0}', [formatDateTime(event.registration_start)]) }}</p>
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-outline" :disabled="busyId === event.id" data-testid="unfollow" @click="unfollow(event)">
+                            {{ busyId === event.id ? $tr('取消中…') : $tr('取消關注') }}
+                        </button>
                     </div>
                 </li>
             </ul>
@@ -138,6 +163,40 @@
             await load()
         } catch (e) {
             message.value = { ok: false, text: tr('取消失敗：{0}', [e.message]) }
+        } finally {
+            busyId.value = null
+        }
+    }
+
+    // Followed events load when the tab is first opened (GET /me/follows).
+    const follows = ref([])
+    const followMessage = ref(null)
+    let followsLoaded = false
+
+    async function showFollows() {
+        tab.value = 'follows'
+        if (followsLoaded) return
+        loading.value = true
+        error.value = ''
+        try {
+            follows.value = await request('/me/follows')
+            followsLoaded = true
+        } catch (e) {
+            error.value = e.message
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function unfollow(event) {
+        busyId.value = event.id
+        followMessage.value = null
+        try {
+            await request(`/events/${event.id}/follow`, { method: 'DELETE' })
+            follows.value = follows.value.filter((item) => item.id !== event.id)
+            followMessage.value = { ok: true, text: tr('已取消關注「{0}」。', [event.name]) }
+        } catch (e) {
+            followMessage.value = { ok: false, text: tr('取消關注失敗：{0}', [e.message]) }
         } finally {
             busyId.value = null
         }
