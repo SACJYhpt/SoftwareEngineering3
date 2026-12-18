@@ -42,7 +42,7 @@
                     <tr v-for="item in items" :key="item.unit_id" :data-testid="`unit-stat-row-${item.unit_id}`">
                         <td>
                             <router-link :to="`/units/${item.unit_id}`" class="unit-link">
-                                {{ item.unit_name }}
+                                {{ $tr(item.unit_name) }}
                             </router-link>
                         </td>
                         <td>

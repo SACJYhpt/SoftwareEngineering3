@@ -1,19 +1,19 @@
 <template>
     <!-- 主辦規範：發布活動前須確認目前版本，與註冊時的個資告知分開 (ER-US-I16) -->
     <section class="terms panel">
-        <h2>{{ $t('m_7bf405322a62') }}<span v-if="terms">（第 {{ terms.version }} 版）</span></h2>
+        <h2>{{ $t('m_7bf405322a62') }}<span v-if="terms">{{ $tr('（第 {0} 版）', [terms.version]) }}</span></h2>
         <p v-if="error" class="alert alert-error">{{ $tr(error) }}</p>
         <template v-else-if="terms">
-            <p class="muted">發布：{{ formatDateTime(terms.published_at) }}</p>
+            <p class="muted">{{ $tr('發布：{0}', [formatDateTime(terms.published_at)]) }}</p>
             <div class="content">{{ terms.content }}</div>
             <label class="agree">
                 <input v-model="agreed" type="checkbox" />
-                我已閱讀並同意遵守上述主辦規範
+                {{ $tr('我已閱讀並同意遵守上述主辦規範') }}
             </label>
             <button class="btn" type="button" :disabled="!agreed || busy" @click="acknowledge">
-                {{ busy ? '送出中…' : '確認主辦規範' }}
+                {{ busy ? $tr('送出中…') : $tr('確認主辦規範') }}
             </button>
-            <p v-if="done" class="alert alert-ok">已確認第 {{ terms.version }} 版主辦規範。</p>
+            <p v-if="done" class="alert alert-ok">{{ $tr('已確認第 {0} 版主辦規範。', [terms.version]) }}</p>
         </template>
         <p v-else class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
     </section>
@@ -23,6 +23,7 @@
     import { onMounted, ref } from 'vue'
     import { request } from '../api'
     import { formatDateTime } from '../format'
+    import { tr } from '../i18n'
 
     const emit = defineEmits(['acknowledged'])
     const terms = ref(null)
@@ -35,7 +36,7 @@
         try {
             terms.value = await request('/organizer-terms')
         } catch (e) {
-            error.value = e.code === 'DOCUMENT_NOT_PUBLISHED' ? '主辦規範尚未發布，請聯絡系統管理員。' : e.message
+            error.value = e.code === 'DOCUMENT_NOT_PUBLISHED' ? tr('主辦規範尚未發布，請聯絡系統管理員。') : e.message
         }
     }
 

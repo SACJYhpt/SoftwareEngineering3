@@ -2,7 +2,7 @@
     <main class="page">
         <router-link to="/" class="back-link">{{ $t('m_2664d489b823') }}</router-link>
         <div v-if="unit" class="page-head">
-            <h1>{{ unit.name }}</h1>
+            <h1>{{ $tr(unit.name) }}</h1>
             <span v-if="!unit.is_active" class="badge badge-muted">{{ $t('m_d989e55188c9') }}</span>
         </div>
         <h1 v-else>{{ name || $t('m_7c32aa450283') }}</h1>

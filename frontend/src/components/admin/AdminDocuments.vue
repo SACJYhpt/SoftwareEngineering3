@@ -1,30 +1,35 @@
 <template>
     <!-- 發布新版本：個資告知 (A02)、主辦規範 (I16)、常見問題 (B17)；舊版本保留 -->
     <section class="panel">
-        <div class="kinds" role="radiogroup" aria-label="文件類型">
+        <div class="kinds" role="radiogroup" :aria-label="$tr('文件類型')">
             <label v-for="(info, key) in KINDS" :key="key" :class="{ active: kind === key }">
-                <input v-model="kind" type="radio" :value="key" /> {{ info.label }}
+                <input v-model="kind" type="radio" :value="key" /> {{ $tr(info.label) }}
             </label>
         </div>
-        <p class="muted">{{ KINDS[kind].hint }}</p>
-        <p v-if="current" class="muted">目前為第 {{ current.version }} 版，發布於 {{ formatDateTime(current.published_at) }}。</p>
-        <p v-else-if="!loading" class="alert alert-info">尚未發布。{{ KINDS[kind].missing }}</p>
+        <p class="muted">{{ $tr(KINDS[kind].hint) }}</p>
+        <p v-if="current" class="muted">{{ $tr('目前為第 {0} 版，發布於 {1}。', [current.version, formatDateTime(current.published_at)]) }}</p>
+        <p v-else-if="!loading" class="alert alert-info">{{ $tr('尚未發布。{0}', [$tr(KINDS[kind].missing)]) }}</p>
         <div class="field">
-            <label for="content" class="required">{{ $t('m_fe55710fbdb0') }}</label>
+            <label for="content" class="required">{{ bilingual ? $tr('中文內容') : $tr('內容') }}</label>
             <textarea id="content" v-model="content" rows="14"></textarea>
         </div>
-        <div v-if="kind!=='organizer'" class="field"><label for="english" class="required">{{ tr('英文內容') }}</label><textarea id="english" v-model="english" rows="14" required /></div><p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
-        <p v-if="kind!=='organizer' && !localizedBackend" class="alert alert-info">{{ tr('英文文件發布尚待後端支援') }}</p><button class="btn" type="button" :disabled="busy || (kind!=='organizer' && !localizedBackend) || !content.trim() || (kind!=='organizer' && !english.trim()) || unchanged" @click="publish">
+        <!-- 個資告知與常見問題須同時發布中英文；主辦規範僅提供中文 (ER-US-B16) -->
+        <div v-if="bilingual" class="field">
+            <label for="english" class="required">{{ $tr('英文內容') }}</label>
+            <textarea id="english" v-model="english" rows="14"></textarea>
+        </div>
+        <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
+        <button class="btn" type="button" :disabled="busy || !content.trim() || (bilingual && !english.trim()) || unchanged" @click="publish">
             {{ busy ? $t('m_2be42d456516') : $t('m_b2fb5e79c703') }}
         </button>
     </section>
 </template>
 
 <script setup>
-import {tr, localizedBackend} from '../../i18n'
     import { computed, ref, watch } from 'vue'
     import { request } from '../../api'
     import { formatDateTime } from '../../format'
+    import { tr } from '../../i18n'
 
     const KINDS = {
         privacy: { label: '個資告知', path: '/privacy-notice', hint: '註冊時顯示並要求同意。發布新版後，新註冊者須同意新版本。',
@@ -42,19 +47,35 @@ import {tr, localizedBackend} from '../../i18n'
     const busy = ref(false)
     const message = ref(null)
 
-    const unchanged = computed(() => current.value && current.value.content === content.value.trim() && (kind.value==='organizer' || current.value.content_en===english.value.trim()))
+    const bilingual = computed(() => kind.value !== 'organizer')
+    const publishedEnglish = ref('')
+    const unchanged = computed(() => current.value && current.value.content === content.value.trim() &&
+        (!bilingual.value || publishedEnglish.value === english.value.trim()))
+
+    async function fetchEnglish(path) {
+        try {
+            return (await request(`${path}?locale=en`, { withAuth: false })).content
+        } catch (e) {
+            if (e.code === 'DOCUMENT_TRANSLATION_MISSING') return '' // published before R4
+            throw e
+        }
+    }
 
     async function load() {
         loading.value = true
-        english.value = ''
+        const wanted = kind.value
+        const { path } = KINDS[wanted]
         message.value = null
+        current.value = null
+        content.value = english.value = publishedEnglish.value = ''
         try {
-            current.value = await request(KINDS[kind.value].path, { withAuth: false })
-            content.value = current.value.content
-            english.value = current.value.content_en || ''
+            const published = await request(bilingual.value ? `${path}?locale=zh-TW` : path, { withAuth: false })
+            const translated = wanted === 'organizer' ? '' : await fetchEnglish(path)
+            if (wanted !== kind.value) return // another document was chosen meanwhile
+            current.value = published
+            content.value = published.content
+            english.value = publishedEnglish.value = translated
         } catch (e) {
-            current.value = null
-            content.value = ''
             if (e.code !== 'DOCUMENT_NOT_PUBLISHED') message.value = { ok: false, text: e.message }
         } finally {
             loading.value = false
@@ -62,13 +83,12 @@ import {tr, localizedBackend} from '../../i18n'
     }
 
     async function publish() {
-        if(kind.value!=='organizer' && (!localizedBackend || !english.value.trim())) return
-        if (!window.confirm(`確定要發布新版「${KINDS[kind.value].label}」嗎？`)) return
+        if (!window.confirm(tr('確定要發布新版「{0}」嗎？', [tr(KINDS[kind.value].label)]))) return
         busy.value = true
         try {
-            const result = await request(`/admin/documents/${kind.value}`, { method: 'POST', body: { content: content.value, ...(kind.value==='organizer'?{}:{content_en:english.value}) } })
+            const result = await request(`/admin/documents/${kind.value}`, { method: 'POST', body: { content: content.value, ...(bilingual.value ? { content_en: english.value } : {}) } })
             await load() // clears the message, so set it afterwards
-            message.value = { ok: true, text: `已發布第 ${result.version} 版。` }
+            message.value = { ok: true, text: tr('已發布第 {0} 版。', [result.version]) }
         } catch (e) {
             message.value = { ok: false, text: e.message }
         } finally {

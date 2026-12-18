@@ -5,6 +5,7 @@ import EditEvent from '../views/EditEvent.vue'
 import { ApiError } from '../api'
 import { auth } from '../auth'
 import { formatRange } from '../format'
+import { setDateTime } from './dateTime'
 
 const { mockRequest, mockRoute, mockRouterPush } = vi.hoisted(() => ({
   mockRequest: vi.fn(),
@@ -54,11 +55,11 @@ async function fillRequiredCreateFields(wrapper) {
   await wrapper.get('#name').setValue('資工系企業參訪')
   await wrapper.get('#type').setValue('參訪')
   await wrapper.get('#description').setValue('企業參訪說明')
-  await wrapper.get('#start').setValue('2030-05-10T10:30')
-  await wrapper.get('#end').setValue('2030-05-10T12:30')
+  await setDateTime(wrapper, 'start', '2030-05-10T10:30')
+  await setDateTime(wrapper, 'end', '2030-05-10T12:30')
   await wrapper.get('#location').setValue('資工系館')
-  await wrapper.get('#reg-start').setValue('2030-05-01T09:00')
-  await wrapper.get('#reg-end').setValue('2030-05-09T18:00')
+  await setDateTime(wrapper, 'reg-start', '2030-05-01T09:00')
+  await setDateTime(wrapper, 'reg-end', '2030-05-09T18:00')
   await wrapper.get('#contact').setValue('cs@ntou.edu.tw')
 }
 
@@ -182,8 +183,8 @@ describe('C11 Schedule overlap warning - CreateEvent.vue & EditEvent.vue', () =>
     })
     await flushPromises()
 
-    await wrapper.get('#start').setValue('2030-05-10T10:30')
-    await wrapper.get('#end').setValue('2030-05-10T12:30')
+    await setDateTime(wrapper, 'start', '2030-05-10T10:30')
+    await setDateTime(wrapper, 'end', '2030-05-10T12:30')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 

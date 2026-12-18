@@ -35,7 +35,7 @@
                 <label for="department" class="required">{{ $tr(unitLabel) }}</label>
                 <select id="department" v-model="form.department_id" :disabled="!form.identity">
                     <option disabled value="">{{ form.identity ? $t('m_9d72e0df80ca') : $t('m_dc0564c85845') }}</option>
-                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ $tr(unit.name) }}</option>
                 </select>
                 <span v-if="errors.department_id" class="error">{{ $tr(errors.department_id) }}</span>
             </div>
@@ -62,8 +62,10 @@
 
             <!-- 個資蒐集告知與同意，送出時附上告知版本 (ER-US-A02) -->
             <section :class="['notice', { invalid: errors.consent }]">
-                <h2>{{ $t('m_ab68457705e8') }}<span v-if="notice">（第 {{ notice.version }} 版）</span></h2>
-                <p v-if="locale==='en'">{{ tr('以中文版為準') }} <span v-if="notice && notice.locale!=='en'">{{ tr('英文內容尚未由後端提供') }}</span></p><p v-if="noticeError" class="alert alert-error">{{ $tr(noticeError) }}</p>
+                <h2>{{ $t('m_ab68457705e8') }}<span v-if="notice">{{ $tr('（第 {0} 版）', [notice.version]) }}</span></h2>
+                <p v-if="locale === 'en'">{{ $tr('以中文版為準') }}</p>
+                <p v-if="locale === 'en' && notice && notice.locale !== 'en'" class="alert alert-info">{{ $tr('英文版尚未發布，以下為中文版。') }}</p>
+                <p v-if="noticeError" class="alert alert-error">{{ $tr(noticeError) }}</p>
                 <div v-else-if="notice" class="notice-text">{{ notice.content }}</div>
                 <label class="consent">
                     <input v-model="form.consent" type="checkbox" :disabled="!notice" />
@@ -83,7 +85,8 @@
 import LanguageSwitch from '../components/LanguageSwitch.vue'
 
     import { computed, onMounted, reactive, ref, watch } from 'vue'
-    import { locale, tr, localizedBackend } from '../i18n'
+    import { fetchDocument } from '../documents'
+    import { locale, tr } from '../i18n'
     import { request } from '../api'
     import { GRADES, IDENTITY_LABELS } from '../format'
     import ResendVerification from '../components/ResendVerification.vue'
@@ -102,13 +105,13 @@ import LanguageSwitch from '../components/LanguageSwitch.vue'
 
     // Students and teachers belong to a 系所; administrative staff to a 行政單位.
     const unitKind = computed(() => (form.identity === 'staff' ? 'office' : 'department'))
-    const unitLabel = computed(() => (unitKind.value === 'office' ? '行政單位' : '系所'))
+    const unitLabel = computed(() => (unitKind.value === 'office' ? tr('行政單位') : tr('系所')))
 
     async function loadUnits() {
         try {
             units.value = await request(`/units?kind=${unitKind.value}`, { withAuth: false })
         } catch (e) {
-            formError.value = `無法載入${unitLabel.value}清單：` + e.message
+            formError.value = tr('無法載入{0}清單：', [unitLabel.value]) + e.message
         }
     }
 
@@ -123,16 +126,16 @@ import LanguageSwitch from '../components/LanguageSwitch.vue'
 
     function validate() {
         for (const field of FIELDS) errors[field] = ''
-        if (!form.email) errors.email = '請輸入學校信箱'
-        if (!form.name) errors.name = '請輸入姓名'
-        if (!form.identity) errors.identity = '請選擇身分別'
-        if (!form.department_id) errors.department_id = `請選擇${unitLabel.value}`
-        if (form.identity === 'student' && !form.grade) errors.grade = '學生須選擇年級'
+        if (!form.email) errors.email = tr('請輸入學校信箱')
+        if (!form.name) errors.name = tr('請輸入姓名')
+        if (!form.identity) errors.identity = tr('請選擇身分別')
+        if (!form.department_id) errors.department_id = tr('請選擇{0}', [unitLabel.value])
+        if (form.identity === 'student' && !form.grade) errors.grade = tr('學生須選擇年級')
         if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) {
-            errors.password = '密碼至少 8 碼，且須同時包含英文字母與數字'
+            errors.password = tr('密碼至少 8 碼，且須同時包含英文字母與數字')
         }
-        if (confirm.value !== form.password) errors.confirm = '兩次輸入的密碼不一致'
-        if (!form.consent) errors.consent = '須同意個資告知事項才能註冊'
+        if (confirm.value !== form.password) errors.confirm = tr('兩次輸入的密碼不一致')
+        if (!form.consent) errors.consent = tr('須同意個資告知事項才能註冊')
         return FIELDS.every((field) => !errors[field])
     }
 
@@ -145,17 +148,17 @@ import LanguageSwitch from '../components/LanguageSwitch.vue'
     async function loadNotice() {
         const id=++noticeSequence
         try {
-            const data = await request('/privacy-notice?locale='+encodeURIComponent(locale.value), { withAuth: false }); if(id!==noticeSequence)return; notice.value=data
+            const data = await fetchDocument('/privacy-notice'); if(id!==noticeSequence)return; notice.value=data
             noticeError.value = ''
         } catch (e) {
-            if(id===noticeSequence) noticeError.value = '無法載入個資告知事項：' + e.message
+            if(id===noticeSequence) noticeError.value = tr('無法載入個資告知事項：') + e.message
         }
     }
 
     async function onSubmit() {
         formError.value = ''
         if (!validate()) {
-            formError.value = '請修正標示的欄位後再送出'
+            formError.value = tr('請修正標示的欄位後再送出')
             return
         }
         submitting.value = true
@@ -166,7 +169,8 @@ import LanguageSwitch from '../components/LanguageSwitch.vue'
                     email: form.email, name: form.name, identity: form.identity,
                     department_id: Number(form.department_id),
                     grade: form.identity === 'student' ? Number(form.grade) : null,
-                    ...(localizedBackend ? { locale: locale.value } : {}), password: form.password, consent: form.consent, privacy_version: notice.value.version,
+                    // The language the notice was actually read in; also the account's first language.
+                    locale: notice.value.locale, password: form.password, consent: form.consent, privacy_version: notice.value.version,
                 },
             })
             registeredEmail.value = form.email.toLowerCase()

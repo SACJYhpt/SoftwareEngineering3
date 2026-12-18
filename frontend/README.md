@@ -17,6 +17,9 @@ npm run build   # 建置到 dist/
 |---|---|
 | `src/api.js` | 呼叫後端的共用函式：統一錯誤格式、分頁總數、檔案下載；憑證失效時自動清除登入狀態 |
 | `src/auth.js` | 登入狀態 (存在 sessionStorage，關閉瀏覽器即失效)、登入、登出、角色 |
+| `src/i18n/` | 中英文語系檔與 `tr()`：頁面直接寫中文原文，英文放在 `en.json`；新增文字時兩個檔案都要補，漏翻會被測試擋下 (ER-US-B16) |
+| `src/documents.js` | 依介面語言讀取個資告知與常見問題，沒有英文版時改顯示中文版 |
+| `src/maps.js` | 載入 Google 地圖；金鑰為 `VITE_GOOGLE_MAPS_API_KEY`，見 `.env.example` (ER-US-B12) |
 | `src/format.js` | 台灣時間顯示與表單轉換、登入後導回的安全檢查、讀取信件連結中的 `#token` |
 | `src/eventForm.js` | 建立與修改活動共用的欄位規則 (ER-US-C02、C03) |
 | `src/router/index.js` | 路由；依登入、活動管理者、系統管理員限制頁面 (後端仍會再檢查) |

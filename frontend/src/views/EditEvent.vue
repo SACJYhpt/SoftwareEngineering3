@@ -3,17 +3,17 @@
         <router-link to="/manage" class="back-link">{{ $t('m_b6f39fd9162f') }}</router-link>
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <div v-else-if="loadError" class="panel">
-            <h1>無法修改這個活動</h1>
+            <h1>{{ $tr('無法修改這個活動') }}</h1>
             <p class="muted">{{ loadError }}</p>
         </div>
         <!-- 修改活動；時間、地點或注意事項變更時，系統會通知已報名者 (ER-US-F01、F02) -->
         <form v-else class="panel" novalidate @submit.prevent="onSubmit">
-            <h1>修改活動</h1>
-            <p class="alert alert-info">修改活動時間、地點或注意事項後，系統會寄信通知所有已報名者，信中列出修改前後的內容。只修改其他欄位不會寄信。</p>
+            <h1>{{ $tr('修改活動') }}</h1>
+            <p class="alert alert-info">{{ $tr('修改活動時間、地點或注意事項後，系統會寄信通知所有已報名者，信中列出修改前後的內容。只修改其他欄位不會寄信。') }}</p>
             <EventForm :form="form" :errors="errors" :units="units" :types="types"
                 :departments="departments" :offices="offices" unit-locked editing />
             <div v-if="formError" class="alert alert-error" role="alert">{{ $tr(formError) }}</div>
-            <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? '儲存中…' : '儲存修改' }}</button>
+            <button class="btn btn-large" type="submit" :disabled="submitting">{{ submitting ? $tr('儲存中…') : $tr('儲存修改') }}</button>
         </form>
 
         <OverlapWarningDialog :open="showOverlapDialog" :conflicts="overlapConflicts" :submitting="submitting"
@@ -28,6 +28,7 @@
     import { EVENT_CODE_FIELDS, EVENT_FIELDS, emptyEventForm, eventFormToPayload, eventToForm, validateEventForm } from '../eventForm'
     import EventForm from '../components/EventForm.vue'
     import OverlapWarningDialog from '../components/OverlapWarningDialog.vue'
+    import { tr } from '../i18n'
 
     const route = useRoute()
     const router = useRouter()
@@ -49,12 +50,12 @@
         formError.value = ''
         const startChanged = form.start_time !== original.start_time
         if (!confirmOverlap && !validateEventForm(form, errors, { checkPastStart: startChanged })) {
-            formError.value = '請修正標示的欄位後再送出'
+            formError.value = tr('請修正標示的欄位後再送出')
             return
         }
         const changes = eventFormToPayload(form, original)
         if (Object.keys(changes).length === 0) {
-            formError.value = '沒有任何變更'
+            formError.value = tr('沒有任何變更')
             return
         }
         submitting.value = true
@@ -106,7 +107,7 @@
             }
             const event = eventRes.value
             if (['已結束', '已取消'].includes(event.status)) {
-                loadError.value = `活動${event.status}，不能再修改。`
+                loadError.value = tr('活動{0}，不能再修改。', [tr(event.status)])
                 return
             }
             original = eventToForm(event)
@@ -114,12 +115,12 @@
             units.value = [event.unit]
             const optionErrors = []
             if (typeRes.status === 'fulfilled') types.value = typeRes.value
-            else optionErrors.push('活動類型：' + typeRes.reason.message)
+            else optionErrors.push(tr('活動類型：') + typeRes.reason.message)
             if (deptRes.status === 'fulfilled') departments.value = deptRes.value
-            else optionErrors.push('系所清單：' + deptRes.reason.message)
+            else optionErrors.push(tr('系所清單：') + deptRes.reason.message)
             if (officeRes.status === 'fulfilled') offices.value = officeRes.value
-            else optionErrors.push('行政單位清單：' + officeRes.reason.message)
-            if (optionErrors.length) formError.value = '部分表單選項載入失敗（' + optionErrors.join('；') + '）'
+            else optionErrors.push(tr('行政單位清單：') + officeRes.reason.message)
+            if (optionErrors.length) formError.value = tr('部分表單選項載入失敗（') + optionErrors.join('；') + '）'
         } finally {
             loading.value = false
         }

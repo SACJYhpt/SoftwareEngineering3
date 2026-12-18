@@ -2,30 +2,30 @@
     <section>
         <!-- 系統管理員稽核紀錄查詢：唯讀保存，不可修改或刪除 (ER-US-J01) -->
         <p class="alert alert-info" role="status">
-            稽核紀錄為唯讀保存（至少保存 1 年），不可修改或刪除。
+            {{ $tr('稽核紀錄為唯讀保存（至少保存 1 年），不可修改或刪除。') }}
         </p>
 
         <form class="panel filters" @submit.prevent>
             <label>
-                開始日期（台灣時間）
+                {{ $tr('開始日期（台灣時間）') }}
                 <input id="audit-date-from" v-model="filters.dateFrom" type="date" />
             </label>
             <label>
-                結束日期（台灣時間）
+                {{ $tr('結束日期（台灣時間）') }}
                 <input id="audit-date-to" v-model="filters.dateTo" type="date" />
             </label>
             <label>
-                操作者 ID
+                {{ $tr('操作者 ID') }}
                 <input
                     id="audit-actor-id"
                     v-model.trim="filters.actorId"
                     type="text"
                     inputmode="numeric"
-                    placeholder="輸入操作者編號，例如 1"
+                    :placeholder="$tr('輸入操作者編號，例如 1')"
                 />
             </label>
             <label>
-                操作類型
+                {{ $tr('操作類型') }}
                 <select id="audit-action" v-model="filters.action">
                     <option value="">{{ $t('m_e60f5834f6e8') }}</option>
                     <option v-for="(label, key) in ACTION_LABELS" :key="key" :value="key">{{ $tr(label) }}</option>
@@ -38,7 +38,7 @@
                     type="button"
                     @click="resetFilters"
                 >
-                    重設篩選
+                    {{ $tr('重設篩選') }}
                 </button>
                 <button class="btn btn-outline btn-small" type="button" :disabled="loading" @click="loadInitial">
                     {{ loading ? $t('m_c38b87dd6ecf') : $t('m_5387b55bb903') }}
@@ -56,14 +56,14 @@
                 role="status"
                 data-testid="filter-scope-notice"
             >
-                目前僅在已載入的 {{ logs.length }} 筆紀錄中篩選，若需查詢更早紀錄請點擊「載入更早紀錄」。
+                {{ $tr('目前僅在已載入的 {0} 筆紀錄中篩選，若需查詢更早紀錄請點擊「載入更早紀錄」。', [logs.length]) }}
             </p>
             <p v-if="loadMoreError" class="alert alert-error" role="alert" data-testid="load-more-error">
                 {{ loadMoreError }}
             </p>
             <div class="summary-bar">
                 <p class="muted">
-                    共 {{ filteredLogs.length }} 筆符合紀錄（已載入 {{ logs.length }} 筆）
+                    {{ $tr('共 {0} 筆符合紀錄（已載入 {1} 筆）', [filteredLogs.length, logs.length]) }}
                 </p>
                 <button
                     v-if="hasMoreFromServer"
@@ -73,26 +73,26 @@
                     :disabled="loadingMore"
                     @click="loadMore"
                 >
-                    {{ loadingMore ? $t('m_c38b87dd6ecf') : '載入更早紀錄' }}
+                    {{ loadingMore ? $t('m_c38b87dd6ecf') : $tr('載入更早紀錄') }}
                 </button>
             </div>
 
-            <p v-if="pagedLogs.length === 0" class="muted empty">沒有符合條件的稽核紀錄。</p>
+            <p v-if="pagedLogs.length === 0" class="muted empty">{{ $tr('沒有符合條件的稽核紀錄。') }}</p>
             <div v-else class="table-wrap">
                 <table class="table audit-table">
                     <thead>
                         <tr>
-                            <th>時間（台灣時間）</th>
-                            <th>操作者</th>
-                            <th>操作類型</th>
-                            <th>目標對象</th>
-                            <th>操作內容</th>
+                            <th>{{ $tr('時間（台灣時間）') }}</th>
+                            <th>{{ $tr('操作者') }}</th>
+                            <th>{{ $tr('操作類型') }}</th>
+                            <th>{{ $tr('目標對象') }}</th>
+                            <th>{{ $tr('操作內容') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="log in pagedLogs" :key="log.id">
                             <td class="nowrap">{{ formatDateTime(log.recorded_at) }}</td>
-                            <td class="nowrap">使用者 #{{ log.actor_id }}</td>
+                            <td class="nowrap">{{ $tr('使用者 #{0}', [log.actor_id]) }}</td>
                             <td class="nowrap">
                                 <span :class="['badge', 'badge-' + actionTone(log.action)]">
                                     {{ actionLabel(log.action) }}
@@ -109,7 +109,7 @@
                 <button class="btn btn-outline btn-small" type="button" :disabled="page <= 1" @click="page -= 1">
                     {{ $t('m_d1bf40b0d2ce') }}
                 </button>
-                <span>第 {{ page }} / {{ pages }} 頁</span>
+                <span>{{ $tr('第 {0} / {1} 頁', [page, pages]) }}</span>
                 <button class="btn btn-outline btn-small" type="button" :disabled="page >= pages" @click="page += 1">
                     {{ $t('m_d44baa5198d4') }}
                 </button>
@@ -128,6 +128,7 @@
         gradeLabel,
         taipeiDateKey,
     } from '../../format'
+    import { tr } from '../../i18n'
 
     const FETCH_PAGE_SIZE = 100
     const DISPLAY_PAGE_SIZE = 20
@@ -180,7 +181,7 @@
 
     const dateRangeError = computed(() => {
         if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
-            return '開始日期不可晚於結束日期，請重新選擇時間區間。'
+            return tr('開始日期不可晚於結束日期，請重新選擇時間區間。')
         }
         return ''
     })
@@ -215,7 +216,7 @@
     )
 
     function actionLabel(action) {
-        return ACTION_LABELS[action] || action
+        return tr(ACTION_LABELS[action]) || action
     }
 
     function actionTone(action) {
@@ -224,21 +225,21 @@
 
     function unitName(unitId) {
         if (unitId == null) return '—'
-        return unitNameMap.value[unitId] || `單位 #${unitId}`
+        return tr(unitNameMap.value[unitId]) || tr('單位 #{0}', [unitId])
     }
 
     function formatTarget(log) {
         if (['unit_manager.assign', 'unit_manager.revoke', 'identity.correct'].includes(log.action)) {
-            return `使用者 #${log.target}`
+            return tr('使用者 #{0}', [log.target])
         }
         if (['roster.export', 'event.cancel'].includes(log.action)) {
-            return `活動 #${log.target}`
+            return tr('活動 #{0}', [log.target])
         }
         if (log.action === 'registration.remove') {
-            return `報名 #${log.target}`
+            return tr('報名 #{0}', [log.target])
         }
         if (log.action === 'user.search') {
-            return '使用者清單'
+            return tr('使用者清單')
         }
         return log.target || '—'
     }
@@ -246,7 +247,7 @@
     function formatIdentitySnapshot(snapshot) {
         if (!snapshot || typeof snapshot !== 'object') return '—'
         const parts = [
-            IDENTITY_LABELS[snapshot.identity] || snapshot.identity || '—',
+            tr(IDENTITY_LABELS[snapshot.identity]) || snapshot.identity || '—',
             unitName(snapshot.department_id),
         ]
         if (snapshot.grade != null) {
@@ -259,24 +260,24 @@
         const details = log.details || {}
         switch (log.action) {
             case 'identity.correct':
-                return `修改前：${formatIdentitySnapshot(details.before)} → 修改後：${formatIdentitySnapshot(details.after)}`
+                return tr('修改前：{0} → 修改後：{1}', [formatIdentitySnapshot(details.before), formatIdentitySnapshot(details.after)])
             case 'unit_manager.assign':
-                return `指派管理單位：${unitName(details.unit_id)}`
+                return tr('指派管理單位：{0}', [unitName(details.unit_id)])
             case 'unit_manager.revoke':
-                return `取消管理單位：${unitName(details.unit_id)}`
+                return tr('取消管理單位：{0}', [unitName(details.unit_id)])
             case 'roster.export':
-                return `匯出正式名單（共 ${details.registration_count ?? 0} 筆）`
+                return tr('匯出正式名單（共 {0} 筆）', [details.registration_count ?? 0])
             case 'event.cancel':
-                return `取消原因：${details.reason || '—'}`
+                return tr('取消原因：{0}', [details.reason || '—'])
             case 'registration.remove':
-                return `活動 #${details.event_id ?? '—'}；移出原因：${details.reason || '—'}`
+                return tr('活動 #{0}；移出原因：{1}', [details.event_id ?? '—', details.reason || '—'])
             case 'user.search': {
                 const parts = []
-                if (details.q) parts.push(`關鍵字「${details.q}」`)
-                if (details.unit_id != null) parts.push(`單位：${unitName(details.unit_id)}`)
-                if (details.role) parts.push(`角色：${ROLE_LABELS[details.role] || details.role}`)
-                if (details.page != null) parts.push(`第 ${details.page} 頁`)
-                return parts.length ? parts.join('；') : '查詢全部使用者'
+                if (details.q) parts.push(tr('關鍵字「{0}」', [details.q]))
+                if (details.unit_id != null) parts.push(tr('單位：{0}', [unitName(details.unit_id)]))
+                if (details.role) parts.push(tr('角色：{0}', [tr(ROLE_LABELS[details.role]) || details.role]))
+                if (details.page != null) parts.push(tr('第 {0} 頁', [details.page]))
+                return parts.length ? parts.join('；') : tr('查詢全部使用者')
             }
             default: {
                 const entries = Object.entries(details)
@@ -329,7 +330,7 @@
             backendPage.value = nextPage
             hasMoreFromServer.value = incoming.length >= FETCH_PAGE_SIZE
         } catch (e) {
-            loadMoreError.value = e.message || '載入更早紀錄失敗，請稍後再試。'
+            loadMoreError.value = e.message || tr('載入更早紀錄失敗，請稍後再試。')
         } finally {
             loadingMore.value = false
         }

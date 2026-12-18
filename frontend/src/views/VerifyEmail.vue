@@ -14,7 +14,7 @@
                     <label for="email">{{ $t('m_42b4f441662a') }}</label>
                     <input id="email" v-model.trim="email" type="email" autocomplete="email" />
                 </div>
-                <ResendVerification :email="email" prompt="輸入註冊時的學校信箱，重新寄送驗證信。" />
+                <ResendVerification :email="email" :prompt="$tr('輸入註冊時的學校信箱，重新寄送驗證信。')" />
                 <router-link to="/login">{{ $t('m_d5ae1538060f') }}</router-link>
             </template>
         </section>
@@ -26,6 +26,7 @@
     import { request } from '../api'
     import { takeTokenFromHash } from '../format'
     import ResendVerification from '../components/ResendVerification.vue'
+    import { tr } from '../i18n'
 
     const busy = ref(true)
     const ok = ref(false)
@@ -36,7 +37,7 @@
         const token = takeTokenFromHash()
         if (!token) {
             if (busy.value) {
-                message.value = '連結不完整，請直接開啟驗證信中的連結。'
+                message.value = tr('連結不完整，請直接開啟驗證信中的連結。')
                 busy.value = false
             }
             return
@@ -46,9 +47,9 @@
         try {
             const result = await request('/auth/verify-email', { method: 'POST', body: { token }, withAuth: false })
             ok.value = true
-            message.value = result.message + '，現在可以登入。'
+            message.value = tr('信箱驗證完成，現在可以登入。')
         } catch (e) {
-            message.value = e.code === 'LINK_INVALID' ? '連結已失效（已過期、已使用過，或已寄出較新的驗證信）。' : e.message
+            message.value = e.code === 'LINK_INVALID' ? tr('連結已失效（已過期、已使用過，或已寄出較新的驗證信）。') : e.message
         } finally {
             busy.value = false
         }
