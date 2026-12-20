@@ -4,11 +4,11 @@ import { isoToTaipeiInput, taipeiInputToDate, taipeiInputToIso } from './format'
 export const EVENT_FIELDS = ['unit_id', 'name', 'type', 'description', 'start_time', 'end_time', 'location',
     'registration_start', 'registration_deadline', 'capacity', 'waitlist_enabled', 'waitlist_capacity',
     'eligibility_identities', 'eligibility_department_ids', 'eligibility_grades',
-    'contact_information', 'notes']
+    'contact_information', 'notes', 'latitude', 'longitude']
 const REQUIRED = EVENT_FIELDS.filter((field) => ![
     'capacity', 'waitlist_enabled', 'waitlist_capacity',
     'eligibility_identities', 'eligibility_department_ids', 'eligibility_grades',
-    'notes',
+    'notes', 'latitude', 'longitude',
 ].includes(field))
 const TIME_FIELDS = ['start_time', 'end_time', 'registration_start', 'registration_deadline']
 const ELIGIBILITY_INT_FIELDS = ['eligibility_department_ids', 'eligibility_grades']
@@ -41,11 +41,11 @@ export function emptyEventForm(unitId = '') {
         unit_id: unitId, name: '', type: '', description: '', start_time: '', end_time: '', location: '',
         registration_start: '', registration_deadline: '', capacity: '', waitlist_enabled: false, waitlist_capacity: '',
         eligibility_identities: [], eligibility_department_ids: [], eligibility_grades: [],
-        contact_information: '', notes: '',
+        contact_information: '', notes: '', latitude: '', longitude: '',
     }
 }
 
-// Event from the API -> form values (times as Taiwan-time datetime-local strings).
+// Event from the API -> form values (times as Taiwan-time "YYYY-MM-DDTHH:mm" strings).
 export function eventToForm(event) {
     const form = emptyEventForm(event.unit_id)
     for (const field of EVENT_FIELDS) {
@@ -58,6 +58,18 @@ export function eventToForm(event) {
         else form[field] = value == null ? '' : String(value)
     }
     return form
+}
+
+// Both numbers in range -> {latitude, longitude}; empty or invalid -> null (ER-US-B12).
+export function parseCoordinates(form) {
+    const values = [form.latitude, form.longitude].map((value) => String(value ?? '').trim())
+    if (values.some((value) => !/^-?\d+(\.\d+)?$/.test(value))) return null
+    const [latitude, longitude] = values.map(Number)
+    return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null
+}
+
+function hasCoordinates(form) {
+    return [form.latitude, form.longitude].some((value) => String(value ?? '').trim() !== '')
 }
 
 // Same rules as the backend (ER-US-C02, C03, C07): end after start, registration start before
@@ -86,6 +98,9 @@ export function validateEventForm(form, errors, { checkPastStart = true } = {}) 
             errors.waitlist_capacity = '候補上限須為正整數'
         }
     }
+    if (hasCoordinates(form) && !parseCoordinates(form)) {
+        errors.latitude = '請同時填寫緯度 (-90～90) 與經度 (-180～180)，或全部留空'
+    }
     return EVENT_FIELDS.every((field) => !errors[field])
 }
 
@@ -103,6 +118,16 @@ export function eventFormToPayload(form, original = null) {
 
     for (const field of EVENT_FIELDS) {
         if (original && field === 'unit_id') continue
+        if (field === 'longitude') continue // sent together with latitude
+        if (field === 'latitude') {
+            // The backend accepts the pair only: both values, or both null to clear.
+            const next = parseCoordinates(form)
+            const before = original ? parseCoordinates(original) : null
+            if (next?.latitude === before?.latitude && next?.longitude === before?.longitude) continue
+            payload.latitude = next ? next.latitude : null
+            payload.longitude = next ? next.longitude : null
+            continue
+        }
         if (field === 'waitlist_enabled') {
             if (original && waitlistEnabled === originalWaitlistEnabled) continue
             payload.waitlist_enabled = waitlistEnabled
@@ -140,5 +165,5 @@ export function eventFormToPayload(form, original = null) {
 export const EVENT_CODE_FIELDS = {
     EVENT_START_IN_PAST: 'start_time', UNIT_FORBIDDEN: 'unit_id', UNIT_NOT_FOUND: 'unit_id', UNIT_INACTIVE: 'unit_id',
     EVENT_TYPE_INVALID: 'type', CAPACITY_BELOW_REGISTRATIONS: 'capacity', WAITLIST_BELOW_CURRENT: 'waitlist_enabled',
-    ELIGIBILITY_UNIT_INVALID: 'eligibility_department_ids',
+    ELIGIBILITY_UNIT_INVALID: 'eligibility_department_ids', COORDINATES_INVALID: 'latitude',
 }

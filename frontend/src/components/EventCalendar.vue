@@ -9,7 +9,7 @@
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
         <p v-else-if="error" class="alert alert-error" role="alert">{{ $tr(error) }}</p>
         <div class="days">
-            <strong v-for="w in ['日', '一', '二', '三', '四', '五', '六']" :key="w" class="weekday">{{ w }}</strong>
+            <strong v-for="w in [$tr('日'), $tr('一'), $tr('二'), $tr('三'), $tr('四'), $tr('五'), $tr('六')]" :key="w" class="weekday">{{ w }}</strong>
             <span v-for="n in firstDay" :key="'blank' + n"></span>
             <button
                 v-for="d in days"

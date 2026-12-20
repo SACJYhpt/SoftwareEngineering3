@@ -19,7 +19,7 @@ export function formatRange(startIso, endIso) {
   return `${formatDateTime(startIso)} – ${formatDateTime(endIso)}`
 }
 
-// <input type="datetime-local"> value ("2030-01-12T10:00") interpreted as Taiwan time.
+// Date and time form value ("2030-01-12T10:00") interpreted as Taiwan time.
 export function taipeiInputToIso(value) {
   return value ? `${value}:00+08:00` : null
 }
@@ -28,7 +28,7 @@ export function taipeiInputToDate(value) {
   return value ? new Date(taipeiInputToIso(value)) : null
 }
 
-// API timestamp -> value for <input type="datetime-local"> in Taiwan time ("2030-01-12T10:00").
+// API timestamp -> date and time form value in Taiwan time ("2030-01-12T10:00").
 export function isoToTaipeiInput(iso) {
   if (!iso) return ''
   const shifted = new Date(new Date(iso).getTime() + 8 * 3600 * 1000)
@@ -45,7 +45,7 @@ const GRADE_LABEL_MAP = Object.fromEntries(GRADES.map((item) => [item.value, ite
 
 export function gradeLabel(grade) {
   const num = Number(grade)
-  return locale.value === 'en' ? (num <= 4 ? `Undergraduate year ${num}` : `Graduate year ${num-4}`) : (GRADE_LABEL_MAP[num] || `${grade} 年級`)
+  return GRADE_LABEL_MAP[num] ? tr(GRADE_LABEL_MAP[num]) : tr('{0} 年級', [grade])
 }
 
 function resolveDepartmentNames(event, unitNameMap = null) {
@@ -54,31 +54,35 @@ function resolveDepartmentNames(event, unitNameMap = null) {
     ? event.eligibility_department_ids.map((id) => unitNameMap[id]).filter(Boolean)
     : []
   if (mappedNames.length === event.eligibility_department_ids.length) {
-    return mappedNames.join('／')
+    return mappedNames.map((name) => tr(name)).join('／')
   }
   const fromBackend = typeof event.eligibility_description === 'string'
     ? event.eligibility_description.split('；').find((seg) => seg.startsWith('系所／單位：'))
     : null
-  if (fromBackend) return fromBackend.slice('系所／單位：'.length)
-  return event.eligibility_department_ids.map((id) => `單位 #${id}`).join('／')
+  if (fromBackend) return fromBackend.slice('系所／單位：'.length).split('／').map((name) => tr(name)).join('／')
+  return event.eligibility_department_ids.map((id) => tr('單位 #{0}', [id])).join('／')
+}
+
+function identityLabels(event) {
+  return event.eligibility_identities.map((key) => tr(IDENTITY_LABELS[key] || key)).join('／')
 }
 
 // Compose human-readable eligibility description using GRADES text labels (e.g. 5 -> 研究所 1 年級).
 export function formatEligibilityDescription(event, unitNameMap = null) {
-  if (!event) return '不限'
+  if (!event) return tr('不限')
   const parts = []
   if (Array.isArray(event.eligibility_identities) && event.eligibility_identities.length) {
-    parts.push('身分別：' + event.eligibility_identities.map((key) => IDENTITY_LABELS[key] || key).join('／'))
+    parts.push(tr('身分別：{0}', [identityLabels(event)]))
   }
   const deptText = resolveDepartmentNames(event, unitNameMap)
   if (deptText) {
-    parts.push('系所／單位：' + deptText)
+    parts.push(tr('系所／單位：{0}', [deptText]))
   }
   if (Array.isArray(event.eligibility_grades) && event.eligibility_grades.length) {
-    parts.push('年級：' + event.eligibility_grades.map(gradeLabel).join('／'))
+    parts.push(tr('年級：{0}', [event.eligibility_grades.map(gradeLabel).join('／')]))
   }
-  if (parts.length > 0) return parts.join('；')
-  return event.eligibility_description || '不限'
+  if (parts.length > 0) return parts.join(locale.value === 'en' ? '; ' : '；')
+  return tr(event.eligibility_description || '不限')
 }
 
 // Concise headline for D03 eligibility mismatch notice, e.g. "本活動限 資訊工程學系 學生".
@@ -89,10 +93,10 @@ export function formatEligibilityHeadline(event, unitNameMap = null) {
     ? event.eligibility_grades.map(gradeLabel).join('／')
     : ''
   const identityText = Array.isArray(event.eligibility_identities) && event.eligibility_identities.length
-    ? event.eligibility_identities.map((key) => IDENTITY_LABELS[key] || key).join('／')
+    ? identityLabels(event)
     : ''
   const summary = [deptText, gradeText, identityText].filter(Boolean).join(' ')
-  return summary ? `本活動限 ${summary}` : ''
+  return summary ? tr('本活動限 {0}', [summary]) : ''
 }
 
 // Token links arrive as /verify-email#token=...; read once, then drop it from the address bar.
@@ -103,7 +107,7 @@ export function takeTokenFromHash() {
 }
 
 export function capacityText(event) {
-  return event.capacity == null ? `${event.registration_count} / 不限` : `${event.registration_count} / ${event.capacity}`
+  return event.capacity == null ? `${event.registration_count} / ${tr('不限')}` : `${event.registration_count} / ${event.capacity}`
 }
 
 // Only allow redirects to paths inside this app (ER-US-D02): "/x" but not "//evil.com".

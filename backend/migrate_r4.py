@@ -35,6 +35,11 @@ def upgrade(engine, apply=False):
             if column not in existing:
                 definition = str(CreateColumn(Base.metadata.tables[name].c[column]).compile(dialect=engine.dialect))
                 statements.append(f"ALTER TABLE {quote(name)} ADD COLUMN {definition}")
+    if engine.dialect.name == "mysql":
+        # Databases upgraded with the first R4 build have FLOAT coordinates; widen them in place.
+        for item in inspector.get_columns("events"):
+            if item["name"] in ADDITIONS["events"] and "FLOAT" in str(item["type"]).upper():
+                statements.append(f"ALTER TABLE {quote('events')} MODIFY COLUMN {quote(item['name'])} DECIMAL(9, 6) NULL")
     missing = [table for table in NEW_TABLES if not inspector.has_table(table.name)]
     plan = statements + [f"CREATE TABLE {table.name} (SQLAlchemy R4 metadata)" for table in missing]
     if apply:

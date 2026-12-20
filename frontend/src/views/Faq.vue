@@ -6,8 +6,9 @@
             <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
             <p v-else-if="error" class="alert alert-error">{{ tr(error) }}</p>
             <template v-else>
-                <p class="muted">最後更新：{{ formatDateTime(faq.published_at) }}（第 {{ faq.version }} 版）</p>
-                <p v-if="locale==='en' && faq.locale!=='en'" class="muted">{{ tr('英文內容尚未由後端提供') }}</p><div class="content">{{ faq.content }}</div>
+                <p class="muted">{{ $tr('最後更新：{0}（第 {1} 版）', [formatDateTime(faq.published_at), faq.version]) }}</p>
+                <p v-if="locale === 'en' && faq.locale !== 'en'" class="alert alert-info">{{ $tr('英文版尚未發布，以下為中文版。') }}</p>
+                <div class="content">{{ faq.content }}</div>
             </template>
         </section>
     </main>
@@ -16,7 +17,7 @@
 <script setup>
     import { watch, ref } from 'vue'
     import { locale, tr } from '../i18n'
-    import { request } from '../api'
+    import { fetchDocument } from '../documents'
     import { formatDateTime } from '../format'
 
     const faq = ref(null)
@@ -27,9 +28,9 @@
     watch(locale, async () => {
         const id=++sequence; loading.value=true; error.value=''
         try {
-            const data = await request('/faq?locale='+encodeURIComponent(locale.value), { withAuth: false }); if(id===sequence) faq.value=data
+            const data = await fetchDocument('/faq'); if(id===sequence) faq.value=data
         } catch (e) {
-            if(id===sequence) error.value = e.code === 'DOCUMENT_NOT_PUBLISHED' ? '常見問題尚未發布。' : e.message
+            if(id===sequence) error.value = e.code === 'DOCUMENT_NOT_PUBLISHED' ? tr('常見問題尚未發布。') : e.message
         } finally {
             if(id===sequence) loading.value = false
         }

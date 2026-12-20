@@ -1,7 +1,7 @@
 <template>
     <main class="page narrow">
         <h1>{{ $t('m_7bf405322a62') }}</h1>
-        <p class="muted">活動管理者首次發布活動前，或規範更新後，須閱讀並確認目前版本。</p>
+        <p class="muted">{{ $tr('活動管理者首次發布活動前，或規範更新後，須閱讀並確認目前版本。') }}</p>
         <p v-if="locale==='en'">{{ tr('本內容僅提供中文') }}</p><OrganizerTermsPanel @acknowledged="acknowledged = true" />
         <p v-if="acknowledged" class="next">
             <router-link class="btn" to="/events/new">{{ $t('m_f6c739323d67') }}</router-link>

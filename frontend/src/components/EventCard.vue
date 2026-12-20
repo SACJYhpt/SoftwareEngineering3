@@ -2,7 +2,7 @@
     <router-link :to="`/events/${event.id}`" class="event-card-link">
         <article class="event-card">
             <!-- 封面圖片 (ER-US-C06) 尚未排定，先以預設封面顯示活動類型 -->
-            <div class="card-cover" aria-hidden="true">{{ event.type }}</div>
+            <div class="card-cover" aria-hidden="true">{{ $tr(event.type) }}</div>
             <div class="card-content">
                 <div class="card-top">
                     <span :class="['badge', 'badge-' + (STATUS_TONE[event.status] || 'muted')]">{{ $tr(event.status) }}</span>
@@ -11,7 +11,7 @@
                 <h3 class="card-title">{{ event.name }}</h3>
                 <p class="card-info">📅 {{ formatDateTime(event.start_time) }}</p>
                 <p class="card-info">📍 {{ event.location }}</p>
-                <p class="card-info">🏫 {{ event.unit.name }}</p>
+                <p class="card-info">🏫 {{ $tr(event.unit.name) }}</p>
                 <p class="card-info">👥 {{ capacityText(event) }}</p>
             </div>
         </article>

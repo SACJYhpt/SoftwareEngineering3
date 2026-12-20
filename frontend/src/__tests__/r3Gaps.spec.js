@@ -182,6 +182,28 @@ describe('EventDetail.vue promotion and not-promoted status (ER-US-E05, E06)', (
   })
 })
 
+describe('EventDetail.vue registration button rules (ER-US-D05, E05)', () => {
+  it('lets a skipped waiter register again while registration is open', async () => {
+    routeTo({ 'GET /events/42': makeEvent({ status: '開放中', my_registration_status: '未遞補', can_register: true }) })
+    const wrapper = mountWith(EventDetail)
+    await flushPromises()
+    const button = wrapper.get('.action button.btn-large')
+    expect(button.text()).toBe('立即報名')
+    expect(button.attributes('disabled')).toBeUndefined()
+  })
+
+  it('says whether only the places or also the waitlist are full', async () => {
+    for (const [waitlist_enabled, label] of [[true, '名額與候補皆已額滿'], [false, '名額已滿']]) {
+      routeTo({ 'GET /events/42': makeEvent({ status: '已額滿', my_registration_status: '未報名', can_register: false, waitlist_enabled, waitlist_count: 1, waitlist_capacity: 1 }) })
+      const wrapper = mountWith(EventDetail)
+      await flushPromises()
+      const button = wrapper.get('.action button.btn-large')
+      expect(button.text()).toBe(label)
+      expect(button.attributes('disabled')).toBeDefined()
+    }
+  })
+})
+
 describe('EventDetail.vue waitlist conflict choice (ER-US-E07)', () => {
   const conflict = {
     event_id: 12, name: '程式競賽說明會', start_time: '2030-05-10T06:00:00Z', end_time: '2030-05-10T08:00:00Z',

@@ -13,18 +13,18 @@
         </div>
         <p v-if="message" :class="['alert', message.ok ? 'alert-ok' : 'alert-error']" role="status">{{ $tr(message.text) }}</p>
         <p v-if="loading" class="muted">{{ $t('m_c38b87dd6ecf') }}</p>
-        <p v-else-if="emails.length === 0" class="muted empty">沒有符合的寄信紀錄。</p>
+        <p v-else-if="emails.length === 0" class="muted empty">{{ $tr('沒有符合的寄信紀錄。') }}</p>
         <div v-else class="table-wrap">
             <table class="table">
                 <thead>
-                    <tr><th>建立時間</th><th>{{ $t('m_df823e5f3f42') }}</th><th>{{ $t('m_812df52c1d75') }}</th><th>{{ $t('m_45293595eae3') }}</th><th>嘗試次數</th><th>失敗紀錄</th><th></th></tr>
+                    <tr><th>{{ $tr('建立時間') }}</th><th>{{ $t('m_df823e5f3f42') }}</th><th>{{ $t('m_812df52c1d75') }}</th><th>{{ $t('m_45293595eae3') }}</th><th>{{ $tr('嘗試次數') }}</th><th>{{ $tr('失敗紀錄') }}</th><th></th></tr>
                 </thead>
                 <tbody>
                     <tr v-for="email in emails" :key="email.id">
                         <td>{{ formatDateTime(email.created_at) }}</td>
                         <td>{{ email.recipient }}</td>
                         <td>{{ email.subject }}</td>
-                        <td><span :class="['badge', STATUS_TONES[email.status]]">{{ STATUS_LABELS[email.status] || email.status }}</span></td>
+                        <td><span :class="['badge', STATUS_TONES[email.status]]">{{ $tr(STATUS_LABELS[email.status]) || email.status }}</span></td>
                         <td>{{ email.attempts }}</td>
                         <td>
                             <ul v-if="email.failures.length" class="failures">
@@ -33,7 +33,7 @@
                             <span v-else class="muted">—</span>
                         </td>
                         <td>
-                            <button v-if="email.status === 'failed'" class="btn btn-outline btn-small" type="button" :disabled="busy" @click="retry(email)">手動重寄</button>
+                            <button v-if="email.status === 'failed'" class="btn btn-outline btn-small" type="button" :disabled="busy" @click="retry(email)">{{ $tr('手動重寄') }}</button>
                         </td>
                     </tr>
                 </tbody>
@@ -41,10 +41,10 @@
         </div>
         <div class="pager">
             <button class="btn btn-outline btn-small" :disabled="page <= 1" @click="load(page - 1)">{{ $t('m_d1bf40b0d2ce') }}</button>
-            <span>第 {{ page }} 頁</span>
+            <span>{{ $tr('第 {0} 頁', [page]) }}</span>
             <button class="btn btn-outline btn-small" :disabled="emails.length < PAGE_SIZE" @click="load(page + 1)">{{ $t('m_d44baa5198d4') }}</button>
         </div>
-        <p class="muted small">信件由背景程式 (worker.py) 寄出；沒有啟動 worker 或沒有設定 SMTP 時，信件會停在「等待寄送」或「寄送失敗」。</p>
+        <p class="muted small">{{ $tr('信件由背景程式 (worker.py) 寄出；沒有啟動 worker 或沒有設定 SMTP 時，信件會停在「等待寄送」或「寄送失敗」。') }}</p>
     </section>
 </template>
 
@@ -52,6 +52,7 @@
     import { ref, watch } from 'vue'
     import { request } from '../../api'
     import { formatDateTime } from '../../format'
+    import { tr } from '../../i18n'
 
     const PAGE_SIZE = 20
     const STATUS_LABELS = { pending: '等待寄送', sending: '寄送中', sent: '已寄出', failed: '寄送失敗' }
@@ -82,7 +83,7 @@
         message.value = null
         try {
             await request(`/admin/emails/${email.id}/retry`, { method: 'POST' })
-            message.value = { ok: true, text: `已將寄給 ${email.recipient} 的信重新排入寄送。` }
+            message.value = { ok: true, text: tr('已將寄給 {0} 的信重新排入寄送。', [email.recipient]) }
             await load()
         } catch (e) {
             message.value = { ok: false, text: e.message }

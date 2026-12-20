@@ -7,6 +7,7 @@ import time
 import jwt
 import pytest
 from sqlalchemy import event as sql_event, func, select
+from sqlalchemy.dialects import mysql
 
 from app import r4, services as s
 from app.models import AuditLog, Event, LoginThrottle, OutgoingEmail, Registration, RevokedToken, Unit, UnitManager, User, UserSession
@@ -244,3 +245,13 @@ def test_b15_queued_notice_moves_without_duplicate_key(client, application, now,
     with application.state.sessions() as db:
         mails = db.scalars(select(OutgoingEmail).where(OutgoingEmail.kind == "follow_open")).all()
         assert len(mails) == 1 and r4.follow_mail_is_current(db, mails[0])
+
+
+def test_b12_coordinates_use_decimal_columns_and_keep_six_decimals(client, application, now):
+    # SDD: DECIMAL(9,6). MySQL FLOAT would return about 121.776 for 121.775312.
+    for name in ("latitude", "longitude"):
+        assert str(Event.__table__.c[name].type.compile(dialect=mysql.dialect())) == "NUMERIC(9, 6)"
+    result = client.post("/events", headers=auth(application, 3), json=payload(now, latitude=25.150312, longitude=121.775312))
+    assert result.status_code == 201, result.text
+    detail = client.get(f"/events/{result.json()['id']}").json()
+    assert (detail["latitude"], detail["longitude"]) == (25.150312, 121.775312)
