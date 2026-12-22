@@ -1,7 +1,11 @@
 """MVP additions: logout (ER-US-A05), login lockout (NFR-05-04), event type list (ER-US-C01)."""
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import select
+
+from app.models import OutgoingEmail
 
 PASSWORD = "TestingOnly!2026"
 
@@ -53,6 +57,22 @@ def test_five_failures_lock_for_ten_minutes(client, clock):
     assert login(client).status_code == 429
     clock["now"] += timedelta(seconds=1)
     assert login(client).status_code == 200
+
+
+def test_password_reset_during_lockout_allows_immediate_login(application, client, clock):
+    """NFR-05-04: a locked account can log in at once after resetting its password."""
+    for _ in range(5):
+        login(client, password="wrong")
+    assert login(client).status_code == 429
+    assert client.post("/auth/forgot-password", json={"email": "member@test.invalid"}).status_code == 202
+    with application.state.sessions() as db:
+        body = db.scalar(select(OutgoingEmail.body).where(OutgoingEmail.recipient == "member@test.invalid"))
+    token = re.search(r"#token=(\S+)", body).group(1)
+    # Asking for the link alone does not lift the lock.
+    assert login(client).status_code == 429
+    assert client.post("/auth/reset-password",
+                       json={"token": token, "password": "ChangedPassword123"}).status_code == 200
+    assert login(client, password="ChangedPassword123").status_code == 200
 
 
 def test_success_resets_failure_count(client, clock):
