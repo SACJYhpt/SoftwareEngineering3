@@ -18,6 +18,7 @@ import LanguageSwitch from '../components/LanguageSwitch.vue'
 import MapPicker from '../components/MapPicker.vue'
 import DeleteAccount from '../views/DeleteAccount.vue'
 import Faq from '../views/Faq.vue'
+import Register from '../views/Register.vue'
 
 const { mockReplace } = vi.hoisted(() => ({ mockReplace: vi.fn() }))
 vi.mock('vue-router', () => ({
@@ -176,6 +177,42 @@ describe('ER-US-B16 English interface', () => {
     await flushPromises()
     expect(untranslated.text()).toContain('中文常見問題')
     expect(untranslated.find('.alert').exists()).toBe(true)
+  })
+
+  it('shows the English privacy notice without a warning and registers the language it was read in', async () => {
+    applyLocale('en')
+    const doc = { version: 2, published_at: '2026-12-01T00:00:00Z' }
+    const fill = async (wrapper) => {
+      const values = { '#email': 'new@mail.ntou.edu.tw', '#name': 'New', '#identity': 'student' }
+      for (const [field, value] of Object.entries(values)) await wrapper.find(field).setValue(value)
+      await flushPromises()
+      const rest = { '#department': 1, '#grade': 1, '#password': 'NewPassword123', '#confirm': 'NewPassword123' }
+      for (const [field, value] of Object.entries(rest)) await wrapper.find(field).setValue(value)
+      await wrapper.find('.consent input').setValue(true)
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+    }
+    const common = { 'GET /units?kind=department': [{ id: 1, name: '資訊工程學系' }], 'POST /auth/register': {} }
+    serve({ ...common, 'GET /privacy-notice?locale=en': { ...doc, content: 'English notice' } })
+    const translated = mount(Register, { global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    expect(translated.text()).toContain('English notice')
+    expect(translated.find('.alert-info').exists()).toBe(false)
+    await fill(translated)
+    expect(JSON.parse(calls('POST', '/auth/register')[0][1].body)).toMatchObject({ locale: 'en', privacy_version: 2 })
+
+    fetchMock.mockClear()
+    serve({
+      ...common,
+      'GET /privacy-notice?locale=en': () => reply(503, { detail: { code: 'DOCUMENT_TRANSLATION_MISSING', message: 'x' } }),
+      'GET /privacy-notice?locale=zh-TW': { ...doc, content: '中文告知' },
+    })
+    const untranslated = mount(Register, { global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    expect(untranslated.text()).toContain('中文告知')
+    expect(untranslated.find('.alert-info').exists()).toBe(true)
+    await fill(untranslated)
+    expect(JSON.parse(calls('POST', '/auth/register')[0][1].body)).toMatchObject({ locale: 'zh-TW' })
   })
 
   it('lets an administrator load and publish both languages', async () => {

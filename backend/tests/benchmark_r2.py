@@ -54,7 +54,9 @@ def main():
                 try:
                     with urllib.request.urlopen(base+'/events?q=%E5%8F%83%E8%A8%AA', timeout=30) as response:
                         data=json.load(response)
-                        return (time.perf_counter()-start, response.status == 200 and len(data)==1000)
+                        # The list is paged: 30 per page, with the total in a header.
+                        return (time.perf_counter()-start, response.status == 200 and len(data) == 30
+                                and response.headers.get('X-Total-Count') == '1000')
                 except Exception:
                     return (time.perf_counter()-start, False)
             with ThreadPoolExecutor(max_workers=50) as pool:
@@ -64,6 +66,8 @@ def main():
                         successes=sum(x[1] for x in results),p95_seconds=round(durations[math.ceil(.95*len(durations))-1],3),
                         maximum_seconds=round(max(durations),3),scope='local API benchmark, not MySQL or browser page-load acceptance')
             print(json.dumps(output),flush=True)
+            # NFR-01-01: every request succeeds and 95% finish within 3 seconds.
+            return 0 if output['successes'] == 50 and output['p95_seconds'] <= 3 else 1
         finally:
             if process.poll() is None:
                 subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) if os.name == 'nt' else process.terminate()
@@ -71,4 +75,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
