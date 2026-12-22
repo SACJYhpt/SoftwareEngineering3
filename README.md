@@ -1,172 +1,139 @@
 # 海大活動報名系統
 
-軟體工程期末專案。前端 Vue 3 + Vite，後端 FastAPI + SQLAlchemy，資料庫 MySQL（本機開發可用 SQLite）。
-需求以 [SRD v0.8](docs/SRD-v0_8.md) 與 [SDD v0.4](docs/SDD-v0_4.md) 為準；此分支保留團隊 **MVP、R2、R3**，並修正 **R4 後端**契約。R4 後端已完成本機驗證，狀態、API 與資料庫升級見 [R4 交接](backend/docs/R4-handoff.md)。
+[開啟展示站](https://ntou-event.onrender.com) · [Trello 分工與進度](https://trello.com/b/9KOerBeJ) · [Miro 使用者故事地圖](https://tiny.cc/ntou-event-miro) · [GitHub](https://github.com/SACJYhpt/SoftwareEngineering3)
 
-| 資料夾 | 內容 |
-|---|---|
-| `backend/` | API、資料模型、初始化腳本、寄信與備份 worker、自動化測試，說明見 [backend/README.md](backend/README.md) 與 [R2 後端交接](backend/docs/R2交接.md) |
-| `frontend/` | 網頁介面，說明見 [frontend/README.md](frontend/README.md) |
+學生可以查詢活動、報名、追蹤候補順位與活動異動。主辦單位可設定資格、審核取消申請及現場報到。系統管理員負責單位授權、公告與稽核。
 
-**R2 有資料表變更，請用全新的測試資料庫，不要直接拿舊 demo.db 啟動，也不要對團隊資料庫執行 `--reset`。**
+期末說明依據 2026/12/20 的 SRD v0.9、SDD v0.5、STD v0.2。儲存庫內的 [SRD v0.8](docs/SRD-v0_8.md) 與 [SDD v0.4](docs/SDD-v0_4.md) 是開發時使用的版本。
 
-## 功能範圍
+## 系統展示後的改善
 
-| 版本 | 使用者故事 | 頁面 |
-|---|---|---|
-| MVP | A04 登入、A05 登出 | `/login`、導覽列「登出」 |
-| MVP | B01 瀏覽、B02 詳情、B03 我的報名狀態、B09 聯絡方式 | `/`、`/events/:id` |
-| MVP | C01、C02、C03、C12 建立活動 | `/events/new` |
-| MVP | D01 報名、D02 登入後回到原頁 | 詳情頁「立即報名」 |
-| R2 | A01 註冊、A02 個資同意、A03 重寄驗證信、A07 鎖定提示、A08 重設密碼 | `/register`、`/verify-email`、`/login`、`/forgot-password`、`/reset-password` |
-| R2 | B04 關鍵字搜尋、B05 類型與日期篩選、B11 分享連結與海報 QR、B17 常見問題 | `/`、`/events/:id`、`/faq` |
-| R2 | E01 我的活動、E02 取消報名、H03 歷史紀錄 | `/me/events`、詳情頁「取消報名」 |
-| R2 | C15 單位活動管理、F01 修改活動、F02 異動通知、F07 取消活動、G01 報名名單、I16 主辦規範 | `/manage`、`/manage/events/:id/edit`、`/manage/events/:id/registrations`、`/organizer-terms` |
-| R2 | I01、I12 搜尋使用者，I02 指派管理者，I05 活動類型，I06 單位，J02 寄信紀錄，J03 備份 | `/admin` |
+| 使用情境 | R2 的操作 | R3、R4 的改善 |
+| --- | --- | --- |
+| 找到能參加的活動 | 用關鍵字、類型與日期搜尋 | R4 可只看開放報名的活動，從月曆選日期，或從單位頁查詢過往活動 |
+| 報名與候補 | 查看名額、報名或取消 | R3 增加資格與撞期提示。額滿可排候補，有人取消時，系統重新檢查資格及時段後依序遞補 |
+| 活動異動 | 已報名者收到異動通知 | R3 支援改期後取消與截止後申請。R4 可在開放前先關注，在我的活動查看清單，關注不占名額 |
+| 主辦單位管理 | 建立活動、修改資料、查看名單 | R3 可匯出 CSV、報到及修正出席紀錄。R4 可標示地點，未填座標時仍可用地址開啟地圖 |
+| 語言與帳號 | 登入、重設密碼 | R4 加入中英文切換、24 小時制、閒置提醒及刪除帳號前的權限檢查。FAQ 與個資告知提供英文版，主辦規範維持中文 |
 
-## 第一次執行
+### 現場操作範例｜最後一個名額
 
-需要 **Python 3.10 以上** 與 **Node.js 20 以上**。以下指令在 Windows PowerShell 執行，路徑以專案根目錄為起點。
+依 SRD 情境 1～3，將企業參訪的 40 個名額縮成 1 個，讓觀眾能同時核對學生畫面和主辦名單。
 
-### 1. 安裝後端並建立 .env
+1. **主辦單位**先建立一場報名中的企業參訪，正式名額 1 人，開放候補。依 SRD 限資工系三、四年級時，須準備兩名符合資格且未撞期的學生。
+2. **訪客**從月曆找到活動，查看地點及報名資格。點選報名後登入，確認回到原活動頁。
+3. **學生甲、乙**用不同瀏覽器登入。甲先報名，乙加入候補，兩人應分別看到已報名及候補第 1 位。
+4. **甲在截止前取消**，乙重新整理我的活動後應轉為已報名。主辦名單應只剩乙，正式人數仍是 1 人。
 
-```powershell
-cd backend
-python -m venv venv
-venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
-```
+本機示範可用 `manager` 建立活動，開放資工系與航管系、不限年級，讓 `student1` 和 `student3` 操作，再用電機系的 `student2` 驗證資格不符。完整流程見 [展示腳本](docs/R3-R4-demo錄影腳本.md) 與 [手動測試清單](docs/R3-R4-手動測試清單.md)。
 
-複製 `.env.example` 為 `.env`，並把 `JWT_SECRET` 換成至少 32 字元的隨機字串。
-也可以執行 `.\run.ps1`：它會安裝套件、產生含隨機密鑰的 `.env`，並啟動後端。
+## 開發流程與系統品質
 
-### 2. 建立測試資料庫與示範帳號
+| 要處理的問題 | 實作方式 | 驗證方式與效果 |
+| --- | --- | --- |
+| 前後端對同一規則理解不同 | 以故事代號整理 [R4 後端驗收清單](backend/docs/R4-acceptance.md)，在 [API 交接文件](backend/docs/R4-handoff.md) 列出欄位、狀態碼與錯誤代碼 | 後端用 pytest 驗證 API，前端用 Vitest 模擬操作。例如只填一個座標時，API 應拒絕儲存 |
+| 同時報名或取消造成超收 | 在交易中檢查剩餘名額、已有紀錄與候補資格，取消與遞補一起更新 | 核對正式、候補人數與順位，避免只看請求成功與否 |
+| 帳號遭他人沿用或跨單位操作 | 用 JWT 驗證身分，後端檢查管理單位與工作階段。改密碼後換發本裝置憑證，讓其他裝置的舊憑證失效 | 以不同單位、閒置逾時及改密碼前後的憑證測試存取結果 |
+| 寄信失敗或重複通知 | 先將通知寫入寄信佇列，依活動、收件人與通知種類去重，由背景程序處理重試 | 可在寄信紀錄查詢失敗原因並重寄。驗收時分別確認佇列紀錄及實際收件 |
 
-```powershell
-$env:DATABASE_URL = 'sqlite:///./r2-demo.db'
-venv\Scripts\python.exe init_data.py --demo
-```
+開發時在本機執行自動化測試與前端建置，再透過 PR 整合。展示站由 Render 從 GitHub 取得部署版本，人工觸發 Docker 部署。展示站閒置後可能休眠，首次載入及排程通知可能延遲。
 
-- 使用一個**尚不存在**的資料庫檔名；舊的 demo.db 會保留。之後每個終端機都要設定同一個 `DATABASE_URL`。
-- `--demo` 會建立示範帳號、示範活動，以及開發用的個資告知、主辦規範、常見問題草案（只能在 `APP_ENV=development` 使用）。
-- 不加參數只建立正式的基本資料：系統管理員、單位清單、活動類型。系統管理員密碼取自 `INIT_ADMIN_PASSWORD`；沒有設定時隨機產生並只顯示一次。
-- 單位清單依學校官網的學術單位一覽表（系所、研究所、學位學程）與行政單位建立；社團由系統管理員在 `/admin` 新增（`--demo` 另建 3 個示範社團）。已建立的資料庫再執行一次 `init_data.py --demo` 即可補上新增的單位。
+## AI 協作方式
+
+後端以活動地圖（B12）為例，從需求到驗收分成四步。
+
+1. **訂出限制**　提供 SRD、SDD 和 Trello 驗收項目。主辦單位自行標示地點，座標選填，後端不呼叫付費地圖查詢服務。
+2. **產生實作與案例**　請 AI 整理新增、修改與讀取活動時的欄位，協助撰寫 API 與測試。組員比對前端送出的欄位、資料庫型別和 API 回應。
+3. **驗證邊界**　有效座標須能定位，兩欄都空時改用地點文字搜尋。只填一欄或超出範圍時，API 應回傳 HTTP 422 和 `COORDINATES_INVALID`。
+4. **修正後重測**　若結果不符，把輸入、預期回應、實際回應和錯誤訊息交回 AI。先重跑失敗案例，再跑相關回歸測試，由組員檢查程式差異及畫面。
+
+可對照 [後端 API 測試](backend/tests/test_r4_contract.py) 與 [前端地圖及關注測試](frontend/src/__tests__/r4MapAndFollows.spec.js)。瀏覽器封鎖地圖服務後能否照常報名，另列在 B12 手動驗收項目。
+
+## 測試結果與缺失處理
+
+STD v0.2 追蹤 83 項功能需求與 20 項非功能需求。開發庫和部署版測試使用不同程式副本，結果分列如下。
+
+| 測試對象 | 結果 | 限制或後續處理 |
+| --- | --- | --- |
+| 開發庫 `a93eda2`，12/21 本機 pytest | 359 通過、1 跳過、0 失敗 | 缺少專用 MySQL 測試庫，另有 1 則相依套件警告。本機缺少 Vitest，Vite 建置中止 |
+| Render 版工作副本，STD v0.2 | pytest 首輪 362 通過、1 失敗、1 跳過。隔離環境變數後 363 通過、1 跳過 | 測試殘留正式環境設定，影響下一個案例。修補只在副本驗證，待合併。MySQL 測試仍跳過 |
+| 同一工作副本的 Vitest | 15 個檔案、102 項通過 | 含模擬雙語發布，展示站未執行公告寫入測試 |
+| 本機併發報名 | 32 個執行緒送出 1,000 筆報名，100 人正式、900 人候補，順位連續。另案取消 10 人後遞補 10 人 | 已核對名額與順位，雲端尖峰流量、P95 回應時間及錯誤率仍待驗證 |
+| 展示站 `f1d3ea1` | 首次出現 502，重試後可讀取 42 個系所、活動列表及中英文文件 | 502 原因尚未確認，長期可用率待測 |
+
+- **已修正**　編輯活動時，停用單位曾讓整份表單無法儲存。現在保留可取消勾選的停用單位，並用 `editEvent.spec.js` 驗證修改流程。
+- **部署版已調整**　雙語發布按鈕曾未啟用，部署版建置前已開啟 `VITE_B16_BACKEND`。仍需在可寫入的測試環境驗證發布與讀回。
+- **待修正**　FAQ 和註冊頁可能同時顯示英文正文及缺少英文的警告。需補齊回應的語系資訊，再分別測試有英文與缺英文兩種情況。
+
+## 團隊分工與進度
+
+團隊成員為柯岳昇、王冠閔、黃俊捷、高揚、蔡承翰。部分 Trello 卡片未指派成員，下表按 GitHub 提交帳號列出可查證的工作。
+
+| GitHub 帳號 | 主要貢獻 |
+| --- | --- |
+| Bigggwatermelon | MVP 至 R4 後端、單位管理權限、API 規格與整合測試 |
+| gaoyang820 | R4 前後端串接、關注清單、地圖測試、雙語修正與手動測試工具 |
+| Ryder1207 | 截止後取消申請與審核、改期取消、活動提醒的前端流程 |
+| SACJYhpt | 現場報到、名單匯出、系統管理、單位統計及 MySQL 資料表 |
+| Timmy945 | R3 候補流程、R4 前端與英文介面 |
+
+依 [Trello](https://trello.com/b/9KOerBeJ) 匯出紀錄，R4 前端 **12/12** 張、後端 **13/13** 張、資料庫／文件／維運 **3/7** 張標記完成。剩下 4 張共 7 個未勾選項目，涵蓋 [閒置登出](https://trello.com/c/B6eaTMC7)、[刪除帳號後的資料保存說明](https://trello.com/c/pHUSibMO)、[地圖設定與測試](https://trello.com/c/rRFWWyUz) 和 [雙語文件及語系欄位](https://trello.com/c/fk35TaP7)。[R4 資料表](backend/docs/schema-r4-mysql.sql) 已有 `user_sessions`、座標與語系欄位，仍需逐項核對驗收條件。
+
+## 版本控制
+
+以開發庫 [main 在 a93eda2 的紀錄](https://github.com/SACJYhpt/SoftwareEngineering3/commits/a93eda2) 為準，含合併共 **67 筆提交**，其中 15 筆為 PR 合併紀錄。本機當時追蹤 18 個遠端分支（含 main，排除 HEAD）。[分支](https://github.com/SACJYhpt/SoftwareEngineering3/branches) 與 [全部 PR](https://github.com/SACJYhpt/SoftwareEngineering3/pulls?q=is%3Apr) 的即時數量以 GitHub 為準。
+
+- 按功能或修正建立分支，再以 PR 合併至 main。例如 [#17](https://github.com/SACJYhpt/SoftwareEngineering3/pull/17) 整理 MySQL 結構，[#18](https://github.com/SACJYhpt/SoftwareEngineering3/pull/18) 整合 R4 前端與測試。
+- 常用的提交訊息格式為 `類型(範圍): 摘要`，範圍可省略。例如 `fix(i18n): 英文介面補上單位與活動類型名稱`。52 筆非合併提交中，32 筆使用這類前綴，另 20 筆未依此格式撰寫。
+
+## 本機執行
+
+前端使用 Vue 3 與 Vite，後端使用 FastAPI 與 SQLAlchemy。本機示範使用 SQLite。請準備 Python 3.10 以上及 Node.js 22.12 以上，從專案根目錄開啟 Windows PowerShell。
+
+1. 首次執行 `.\backend\run.ps1` 建立虛擬環境及 `.env`，看到伺服器啟動後按 Ctrl+C 停止。
+2. 執行 `.\start-test.ps1` 啟動 API、背景程序、前端與測試信箱。預設沿用 `backend/r4-test.db`，如需全新資料可指定 `-Database demo-new.db`。請勿對共用資料庫執行 `--reset`。
+3. 開啟 [本機網站](http://localhost:5173)、[測試信箱](http://127.0.0.1:8025) 或 [API 文件](http://127.0.0.1:8000/docs)。本機信件只送到測試信箱。
+
+<details>
+<summary>本機示範帳號與環境設定</summary>
 
 示範帳號的密碼都是 `DemoOnly!2026`（只供本機測試，已完成信箱驗證）：
 
 | 帳號 | 角色 | 用途 |
 |---|---|---|
 | `student1@demo.ntou.edu.tw` | 學生（資工系 1 年級） | 一般報名 |
-| `student2@demo.ntou.edu.tw` | 學生（電機系 3 年級） | 已報名「已額滿參訪」 |
+| `student2@demo.ntou.edu.tw` | 學生（電機系 3 年級） | 已報名已額滿參訪 |
 | `student3@demo.ntou.edu.tw`、`grad@demo.ntou.edu.tw` | 學生（航管系 4 年級、海生所研究生） | 其他系所與年級 |
 | `teacher@demo.ntou.edu.tw`、`staff@demo.ntou.edu.tw` | 教師、行政人員 | 其他身分別 |
-| `manager@demo.ntou.edu.tw` | 資工系活動管理者（一個單位） | 活動管理；建立活動時自動帶入主辦單位 |
-| `multi@demo.ntou.edu.tw` | 吉他社、學生會的活動管理者（兩個單位） | 活動管理；建立活動時選擇主辦單位 |
+| `manager@demo.ntou.edu.tw` | 資工系活動管理者（一個單位） | 活動管理，建立活動時自動帶入主辦單位 |
+| `multi@demo.ntou.edu.tw` | 吉他社、學生會的活動管理者（兩個單位） | 活動管理，建立活動時選擇主辦單位 |
 | `admin@demo.ntou.edu.tw` | 系統管理員 | `/admin` 系統管理 |
 
-### 3. 啟動後端
+### 環境限制
 
-```powershell
-venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-API 文件：<http://127.0.0.1:8000/docs>
-
-### 4. 啟動寄信與備份 worker（另開一個終端機）
-
-註冊驗證、重設密碼與活動異動通知都會先排入資料庫，再由 worker 寄出。
-
-```powershell
-cd backend
-$env:DATABASE_URL = 'sqlite:///./r2-demo.db'
-venv\Scripts\python.exe worker.py
-```
-
-- 沒有設定 SMTP 時，信件不會真的寄出：worker 會重試 3 次後標為「寄送失敗」，可在 `/admin` 的「寄信紀錄」看到並手動重寄。
-- 本機測試要拿驗證或重設連結時，可以直接查資料庫的 `outgoing_emails.body`。連結格式是 `http://localhost:5173/verify-email#token=...`。
-- SMTP、每日備份（`BACKUP_ENABLED=1`）與還原步驟見 [R2 後端交接](backend/docs/R2交接.md)。
-
-### 5. 啟動前端（再開一個終端機）
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-開啟 <http://localhost:5173>。前端會把 `/api/*` 轉送到 `http://127.0.0.1:8000`。
-
-### 一鍵啟動手動測試環境
-
-完成過步驟 1 之後，可以在專案根目錄執行：
-
-```powershell
-.\start-test.ps1
-```
-
-會建立測試資料庫 `backend/r4-test.db`（已存在時沿用），並開啟後端、worker、前端與測試信箱四個視窗。系統寄出的信都會出現在 <http://127.0.0.1:8025>，不會真的寄到外面。要測閒置登出可用 `.\start-test.ps1 -IdleSeconds 120`，登入後閒置 1 分鐘就會出現提示。
-
-## 測試
-
-### 自動化測試（後端）
-
-```powershell
-cd backend
-venv\Scripts\python.exe -m pytest -q
-```
-
-未設定 `MYSQL_TEST_URL` 時略過 MySQL 併發測試；其餘測試應全部通過。R4 驗收與環境限制見 [R4 交接](backend/docs/R4-handoff.md)。
-
-- `tests/test_srd_mvp_acceptance.py`：依 SRD 的 MVP 測試方法逐條撰寫，測試名稱帶故事代號。
-- `tests/test_r2.py`、`tests/test_my_events.py`、`tests/test_operations.py`：R2 後端功能、個人活動、寄信與備份。
-- `tests/test_r2_fixes.py`：整合前端時修正的項目（首頁分頁、異動通知內容、修改錯誤代碼、使用者搜尋顯示管理單位）。
-
-### 效能測試（ER-US-B01、NFR-01-02）
-
-```powershell
-cd backend
-venv\Scripts\python.exe scripts\load_test_mvp.py
-```
-
-自建 1,000 筆活動的暫存資料庫，模擬 50 位使用者同時開首頁與詳情頁，回報 p95 與「3 秒內」比例。
-對部署環境量測時加上 `--base-url http://伺服器位址`。只量 API 回應時間，不含瀏覽器繪製。
-
-### 前端建置檢查
-
-```powershell
-cd frontend
-npm run build
-```
-
-### 手動驗收
-
-依上述步驟啟動後端、worker、前端，以示範帳號操作。
-
-**MVP**
-
-1. **瀏覽（B01、B02、B09）**：未登入開啟首頁，看到示範活動依開始時間排序，下方顯示「已顯示 N / 總數」。點進任一活動，不需登入就能看到時間、地點、主辦單位、聯絡方式、報名期間與狀態。
-2. **登入後回到原頁（D02）**：未登入時點「登入後報名」，登入後回到原活動頁。
-3. **報名（D01、B03）**：點「立即報名」，顯示「報名成功」，按鈕變成「已報名」，人數加 1。
-4. **登入鎖定（NFR-05-04、A07）**：同一信箱輸錯密碼 5 次，第 6 次即使密碼正確也顯示「登入失敗次數過多，請於 10 分鐘後再試」。
-5. **建立活動（C01、C02、C03、C12）**：以 `multi` 登入，從「活動管理」→「建立活動」。空白送出會標示必填欄位；報名截止晚於活動開始、名額填 0 會被拒絕。
-
-**R2**
-
-6. **註冊（A01、A02）**：`/register` 顯示目前版本的個資告知；不勾選同意、使用非學校信箱都無法註冊；成功後顯示「驗證信已寄到…」。選「行政人員」時，系所欄位會改為「行政單位」清單。
-7. **驗證與重寄（A01、A03）**：驗證前登入顯示「請先完成信箱驗證」並提供「重新寄送驗證信」，60 秒內再寄會顯示剩餘秒數。重寄後舊連結顯示「連結已失效」，新連結驗證成功後可登入。
-8. **重設密碼（A08）**：`/forgot-password` 對已註冊與未註冊的信箱都顯示相同訊息；用信中的連結重設後，同一連結再用一次會失效。
-9. **搜尋與篩選（B04、B05）**：關鍵字可比對活動名稱、描述、地點、類型與主辦單位，主辦單位可用簡稱（例如「資工」找到資訊工程學系的活動）；以空白分隔的多個關鍵字須全部符合；可再組合類型與日期；查無結果時顯示「找不到符合的活動」。
-10. **分享（B11）**：詳情頁可複製活動連結；該活動所屬單位的管理者另有「下載海報 QR Code」。
-11. **我的活動與取消（E01、E02、H03）**：報名後「我的活動」出現該活動；按「取消報名」會二次確認，取消後名額釋出、詳情頁顯示「已取消」，截止前可再報名。「歷史紀錄」列出已結束的活動，出席狀態為「未記錄」。
-12. **活動管理（C15、F01、F02、F07、G01）**：以 `multi` 登入「活動管理」，只看得到吉他社與學生會的活動。修改地點後，報名者會收到列出修改前後內容的信；取消活動需填寫原因並二次確認；「名單」顯示正式報名者。
-13. **主辦規範（I16）**：以 `admin` 在「系統管理 → 公告文件」發布新版主辦規範後，管理者再建立活動時會先被要求確認新版本，確認後自動建立。
-14. **系統管理（I01、I02、I05、I06、I12）**：`admin` 可依姓名、Email、系所搜尋使用者，並依單位與角色篩選；可指派或取消單位管理者（下次操作即生效），新增、更名、停用單位與活動類型；已被使用的單位與類型無法刪除。
-15. **常見問題（B17）**：未登入可從導覽列、登入頁、註冊頁進入 `/faq`；`admin` 發布新版後顯示最新內容與更新時間。
-16. **寄信紀錄與備份（J02、J03）**：`/admin` 的「寄信紀錄」可看到重試 3 次仍失敗的信並手動重寄；執行 `worker.py --backup-now` 後「備份」分頁出現成功紀錄。
-17. **手機版（NFR-03-01）**：用瀏覽器開發者工具切到 375 px 寬度，所有頁面都能操作，也不會出現水平捲軸。
-
-## 已知限制
-
-- 詳情頁內嵌地圖與建立活動時的地圖點選，須在 `frontend/.env.local` 設定 `VITE_GOOGLE_MAPS_API_KEY`（見 `frontend/.env.example`）；未設定時可直接輸入經緯度，「在 Google 地圖開啟」連結仍可使用。
-- R3 升級 R4 可使用 `backend/migrate_r4.py`；更舊的資料庫先依 R2／R3 交接升級。團隊資料庫由負責人執行，應用程式不會自行改表。
-- 正式 SMTP、MySQL 驗收、HTTPS、部署、跨瀏覽器（NFR-04-01、NFR-05-01）與易用性測試（NFR-03-02）要在部署環境另外進行。
+- 詳情頁內嵌地圖與建立活動時的地圖點選，須在 `frontend/.env.local` 設定 `VITE_GOOGLE_MAPS_API_KEY`（見 `frontend/.env.example`），未設定時可直接輸入經緯度，在 Google 地圖開啟連結仍可使用。
+- R3 升級 R4 可使用 `backend/migrate_r4.py`，更舊的資料庫先依 R2／R3 交接升級。團隊資料庫由負責人執行，應用程式不會自行改表。
+- 正式 SMTP、MySQL 驗收、跨瀏覽器（NFR-04-01、NFR-05-01）與易用性測試（NFR-03-02）要在部署環境另外進行。
 - `init_data.py --demo` 建立的個資告知、主辦規範與常見問題是開發草案，正式上線前須由團隊確認內容後在 `/admin` 發布。
+
+</details>
+
+<details>
+<summary>重跑自動化測試、效能測試與前端建置</summary>
+
+從專案根目錄執行，先確認前端開發伺服器已停止。
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\venv\Scripts\python.exe -m pytest -q -rs
+.\venv\Scripts\python.exe scripts\load_test_mvp.py
+cd ..\frontend
+npm.cmd ci
+npm.cmd test
+npm.cmd run build
+```
+
+MySQL 整合測試需設定專用測試資料庫的 `MYSQL_TEST_URL`，未設定時會自動略過。效能測試預設以 1,000 筆活動資料模擬 50 人同時瀏覽，僅計算 API 回應時間。
+
+</details>
